@@ -11,7 +11,7 @@ import { createWorld } from '../three/world.js';
 import { FURNITURE_TYPES, footprint } from '../three/furniture.js';
 import { h, clamp } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { isNative, isPhone, platform, call, post, haptic, incoming } from '../bridge.js';
+import { isNative, isPhone, isAndroid, platform, call, post, haptic, incoming } from '../bridge.js';
 import { createConnections } from './connections.js';
 import { t, tc, tn, formatNumber } from '../i18n.js';
 
@@ -132,8 +132,9 @@ export async function bootEditor(root) {
     },
     toast,
     usedBy: () => links.usedMap(doc),
-    // On the iPhone the connection screens are native ones, shown over the editor.
-    onOpen: (service) => (isPhone && service ? post('openConnection', { service })
+    // On the iPhone the connection screens are native ones, shown over the editor. On Android
+    // they are the web panels (the fnOS build's 设置 → 连接), picked right here in the editor.
+    onOpen: (service) => (isPhone && !isAndroid && service ? post('openConnection', { service })
       : select(service ? { kind: 'service', service } : { kind: 'connections' })),
   });
   // Smart Life signed in or out on its own screen: the overview and the pickers follow.

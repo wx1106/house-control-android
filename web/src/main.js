@@ -312,6 +312,8 @@ if (mode === 'editor') {
 } else if (mode === 'island') {
   document.documentElement.classList.add('mode-island');
   import('./island/island.js').then((m) => m.bootIsland(app)).catch((e) => console.error(e));
+} else if (mode === 'connect') {
+  import('./console/connect.js').then((m) => m.bootConnect()).catch((e) => fatal(t('Editor failed to start'), e));
 } else {
   boot();
 }

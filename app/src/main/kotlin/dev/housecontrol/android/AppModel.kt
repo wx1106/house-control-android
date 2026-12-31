@@ -43,7 +43,7 @@ data class Banner(val kind: Kind, val text: String, val id: Long = System.nanoTi
 
 /** Where the settings open, and the connection screens the editor opens over itself. */
 enum class Route {
-    Pairing, SmartLife, Shortcuts, HomeAssistant, Hue, Mijia, Devices;
+    Pairing, SmartLife, Shortcuts, HomeAssistant, Hue, Mijia, Connect, Devices;
 
     companion object {
         /** The screen a connection id of the web editor ("smartlife", "hue"…) stands for. */
@@ -120,6 +120,8 @@ class AppModel(private val context: Context) {
     // Editing the home on this phone
     /** The web editor, while it is open. */
     var editorWeb by mutableStateOf<HomeWeb?>(null); private set
+    /** The web Connections screen (设置 → 连接), while it is open. */
+    var connectWeb by mutableStateOf<HomeWeb?>(null); private set
     var showEditor by mutableStateOf(false)
     /** A connection screen opened from inside the editor. */
     var editorSheet by mutableStateOf<Route?>(null)
@@ -336,6 +338,41 @@ class AppModel(private val context: Context) {
         editorWeb?.destroy()
         editorWeb = null
         editorSheet = null
+    }
+
+    // MARK: - Connections (设置 → 连接, the web page)
+
+    /** Opens the web Connections screen if it is not up yet. */
+    fun openConnect() {
+        if (connectWeb == null) {
+            val page = HomeWeb(context, mode = "connect")
+            page.onMessage = { handleConnect(it, page) }
+            page.load(::connectBoot)
+            connectWeb = page
+        }
+    }
+
+    /** Called once the Connections screen is gone. */
+    fun closeConnect() {
+        connectWeb?.destroy()
+        connectWeb = null
+    }
+
+    private fun connectBoot(): JSONObject {
+        val boot = JSONObject()
+        hub.cloud?.let {
+            boot.put("smartLife", it.smartLifeInfo)
+            boot.put("tuya", it.tuyaInfo)
+        }
+        boot.put("services", hub.servicesInfo)
+        return boot
+    }
+
+    private fun handleConnect(message: JSONObject, page: HomeWeb) {
+        when (message.optString("type")) {
+            "close" -> settingsStack = settingsStack.dropLast(1)
+            else -> handleService(message) { page.reply(message, it) }
+        }
     }
 
     private fun editorBoot(): JSONObject {
@@ -808,6 +845,7 @@ class AppModel(private val context: Context) {
         poll()
         sync.sendConnections(hub.shareableConnections, smartLifeUserCode)
         editorWeb?.call("servicesChanged", hub.servicesInfo)
+        connectWeb?.call("servicesChanged", hub.servicesInfo)
     }
 
     val homeAssistantInfo: JSONObject get() = hub.homeAssistant.info

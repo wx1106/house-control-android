@@ -50,7 +50,11 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
   }
 
   async function load({ quiet = false } = {}) {
-    if (!isNative || !anyConnected()) { state.devices = null; rerender(); return; }
+    if (!isNative || !anyConnected()) {
+      // Only once: panels ask to load on every render while there are no devices.
+      if (state.devices !== null) { state.devices = null; rerender(); }
+      return;
+    }
     state.loading = true;
     if (!quiet) rerender();
     try {

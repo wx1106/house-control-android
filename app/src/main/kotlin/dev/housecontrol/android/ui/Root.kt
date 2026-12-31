@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -166,7 +167,20 @@ private fun RouteScreen(model: AppModel, route: Route, insideEditor: Boolean, op
         Route.HomeAssistant -> HomeAssistantScreen(model, insideEditor, open, back)
         Route.Hue -> HueScreen(model, insideEditor, open, back)
         Route.Mijia -> MijiaScreen(model, insideEditor, open, back)
+        Route.Connect -> ConnectScreen(model, back)
         Route.Devices -> DevicesScreen(model, back)
+    }
+}
+
+/** The web Connections screen (设置 → 连接): the fnOS build's card list and platform panels. */
+@Composable
+private fun ConnectScreen(model: AppModel, back: () -> Unit) {
+    LaunchedEffect(Unit) { model.openConnect() }
+    DisposableEffect(Unit) { onDispose { model.closeConnect() } }
+    BackHandler(onBack = back)
+    val page = model.connectWeb
+    Box(Modifier.fillMaxSize().background(Palette.background).imePadding()) {
+        if (page != null) WebHost(page, Modifier.fillMaxSize())
     }
 }
 
