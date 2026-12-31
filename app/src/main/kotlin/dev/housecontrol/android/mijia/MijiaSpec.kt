@@ -180,7 +180,7 @@ object MijiaSpec {
         }
     }
 
-    private fun choiceLabel(choice: MiChoice): String =
+    fun choiceLabel(choice: MiChoice): String =
         CHOICE_LABELS[choice.name.lowercase()] ?: choice.name
 
     fun sensorLabel(service: MiService?): String {

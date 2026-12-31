@@ -8,6 +8,7 @@ import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -472,8 +473,9 @@ class MijiaClient(private val dataDir: File) {
                         MijiaSpec.prop(service, "brightness")?.let { item.getJSONArray("capabilities").put("brightness") }
                         MijiaSpec.prop(service, "color-temperature")?.let { item.getJSONArray("capabilities").put("temp") }
                         MijiaSpec.prop(service, "color")?.let { item.getJSONArray("capabilities").put("color") }
+                        val caps = item.getJSONArray("capabilities").strings()
                         item.put("detail", if (service?.type?.contains(":switch:") == true) "开关 · 只能开/关"
-                        else "light · ${item.getJSONArray("capabilities").length()} capabilities")
+                        else "light · ${if (caps.isNotEmpty()) caps.joinToString(", ") else if (spec != null) "on/off" else "no spec"}")
                     }
                     "ac" -> {
                         val target = MijiaSpec.prop(service, "target-temperature")
@@ -487,13 +489,29 @@ class MijiaClient(private val dataDir: File) {
                         item.put("detail", "curtain · ${if (MijiaSpec.prop(service, "target-position") != null) "position" else "open/close"}")
                     }
                     "appliance" -> {
-                        item.put("capabilities", MijiaSpec.applianceCaps(service))
+                        val caps = MijiaSpec.applianceCaps(service)
+                        item.put("capabilities", caps)
                         item.put("detail", MijiaSpec.applianceLabel(service))
+                        val target = MijiaSpec.prop(service, "target-temperature")
+                        if (target?.min != null && target.max != null) {
+                            item.put("min", target.min); item.put("max", target.max); item.put("unit", "°C")
+                        }
+                        val mode = MijiaSpec.prop(service, "mode")
+                        if (mode != null && mode.choices.isNotEmpty()) {
+                            val seen = HashSet<String>()
+                            val modes = JSONArray()
+                            for (choice in mode.choices) {
+                                val label = MijiaSpec.choiceLabel(choice)
+                                if (!seen.add(label)) continue
+                                modes.put(jsonOf("value" to choice.value, "name" to label))
+                            }
+                            item.put("modes", modes)
+                        }
                         val actions = MijiaSpec.applianceActions(spec).map {
                             jsonOf("id" to it.first, "label" to it.second)
                         }
-                        if (actions.isNotEmpty()) item.put("actions", actions)
-                        if (MijiaSpec.applianceCaps(service).isEmpty() && actions.isEmpty()) continue
+                        if (actions.isNotEmpty()) item.put("actions", JSONArray(actions))
+                        if (caps.isEmpty() && actions.isEmpty()) continue
                     }
                     else -> item.put("detail", MijiaSpec.sensorLabel(service))
                 }
