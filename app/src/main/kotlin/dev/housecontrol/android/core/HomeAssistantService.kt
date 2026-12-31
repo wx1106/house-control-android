@@ -195,6 +195,13 @@ class HomeAssistantService(
                     if (lo != null && hi != null) range = maxOf(lo, 10.0) to minOf(hi, 32.0)
                     detail = "climate · " + attributes.optJSONArray("hvac_modes").strings().joinToString(", ")
                 }
+                "cover" -> {
+                    val features = attributes.optInt("supported_features", 0)
+                    ServiceDevice(id, name, DeviceKind.COVER).apply {
+                        capabilities = if (features and 4 != 0) listOf("position") else emptyList()
+                        detail = "cover · " + if (features and 4 != 0) "position" else "open/close"
+                    }
+                }
                 "sensor" -> {
                     if (!isTemperature(attributes)) return null
                     ServiceDevice(id, name, DeviceKind.SENSOR, detail = "temperature sensor")
@@ -283,6 +290,11 @@ class HomeAssistantService(
                     "swing" to ("off" in swings && swings.size > 1),
                     "sleep" to ("sleep" in presets), "eco" to ("eco" in presets),
                 )
+            } else if (id.startsWith("cover.")) {
+                val cover = jsonOf("on" to (value != "closed"))
+                val pos = attributes.double("current_position") ?: attributes.double("position")
+                cover.put("position", pos?.let { (it / 100.0).coerceIn(0.0, 1.0) } ?: if (value == "closed") 0.0 else 1.0)
+                reading.cover = cover
             } else if (id.startsWith("sensor.")) {
                 value.toDoubleOrNull()?.let { t ->
                     reading.temperature = if (attributes.optString("unit_of_measurement") == "°F") (t - 32) * 5 / 9 else t
@@ -310,6 +322,13 @@ class HomeAssistantService(
                 }
                 if (data.length() == 0 && patch.bool("on") != true) return emptyList()
                 return listOf(call("turn_on", data))
+            }
+            if (domain == "cover") {
+                patch.double("position")?.let {
+                    return listOf(call("set_cover_position", jsonOf("position" to Math.round((it.coerceIn(0.0, 1.0)) * 100).toInt())))
+                }
+                if (patch.has("on")) return listOf(call(if (patch.bool("on") == true) "open_cover" else "close_cover"))
+                return emptyList()
             }
             if (domain != "climate") return emptyList()
 

@@ -29,6 +29,7 @@ import dev.housecontrol.android.core.toJson
 import dev.housecontrol.android.core.toJsonText
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.util.Locale
 
 /**
  * A WebView showing the web UI, plus the JSON bridge in both directions: the 3D home and
@@ -240,6 +241,8 @@ class HomeWeb(context: Context, val mode: String = "panel") {
             val payload = boot?.invoke() ?: JSONObject()
             payload.put("mode", mode)
             payload.put("platform", "android")
+            // The web UI's i18n matches this tag (zh-CN → zh-Hans, zh-TW → zh-Hant, …).
+            payload.put("lang", Locale.getDefault().toLanguageTag())
             val script = "<script>window.__HOUSE_BOOT__ = ${payload.toJsonText().replace("</", "<\\/")};${insetScript()}$ERROR_REPORTER</script>"
             return html.replaceFirst("<head>", "<head>$script")
         }

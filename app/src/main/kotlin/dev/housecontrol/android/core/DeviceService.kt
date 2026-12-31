@@ -43,7 +43,7 @@ interface DeviceService {
 }
 
 enum class DeviceKind(val raw: String) {
-    LIGHT("light"), AC("ac"), SENSOR("sensor");
+    LIGHT("light"), AC("ac"), COVER("cover"), SENSOR("sensor");
 
     companion object {
         fun of(raw: String?) = entries.firstOrNull { it.raw == raw }
@@ -90,6 +90,8 @@ data class DeviceReading(
     var ac: JSONObject? = null,
     /** What an AC can do: `modes`, `fans`, `swing`, `sleep`, `eco` (see the store's acFeatures). */
     var features: JSONObject? = null,
+    /** A curtain's reading: `on` and optional `position` (0…1). */
+    var cover: JSONObject? = null,
     /** A temperature sensor's reading in °C. */
     var temperature: Double? = null,
     var online: Boolean = true,

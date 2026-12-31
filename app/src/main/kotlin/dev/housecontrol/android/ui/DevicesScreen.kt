@@ -95,7 +95,11 @@ fun DevicesScreen(model: AppModel, back: () -> Unit) {
     val current = picking
     if (current != null) {
         BackHandler { picking = null }
-        val kind = if (current.sensor) "sensor" else if (current.item.kind == DeviceKind.AC) "ac" else "light"
+        val kind = if (current.sensor) "sensor" else when (current.item.kind) {
+            DeviceKind.AC -> "ac"
+            DeviceKind.COVER -> "cover"
+            else -> "light"
+        }
         DevicePicker(
             title = if (current.sensor) "${current.item.name} · room temperature" else current.item.name,
             kind = kind,
@@ -203,7 +207,12 @@ private fun DevicePicker(
                 Palette.faint, onClick = { choose(null) }) { Check(current == null) }
         }
         val candidates = devices.filter { it.kind == kind }
-        if (candidates.isEmpty()) Footnote(if (kind == "sensor") "No temperature sensors on the connected platforms." else "No ${if (kind == "ac") "air conditioners" else "lights or plugs"} on the connected platforms.")
+        if (candidates.isEmpty()) Footnote(when (kind) {
+            "sensor" -> "No temperature sensors on the connected platforms."
+            "ac" -> "No air conditioners on the connected platforms."
+            "cover" -> "No curtains on the connected platforms."
+            else -> "No lights or plugs on the connected platforms."
+        })
         for ((service, list) in candidates.groupBy { it.service }) {
             Section(serviceTitle(service)) {
                 Card {

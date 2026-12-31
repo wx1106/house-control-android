@@ -15,6 +15,8 @@ export const platform = window.__HOUSE_BOOT__?.platform
 export const isAndroid = platform === 'android';
 // Both phones share one layout: the panel full screen, made for a thumb.
 export const isPhone = platform === 'ios' || isAndroid;
+// 'pad' on an iPad (or ?idiom=pad in a browser): the same touch layout, given more room.
+export const isPad = isPhone && (window.__HOUSE_BOOT__?.device || new URLSearchParams(location.search).get('idiom')) === 'pad';
 
 export function post(type, payload = {}) {
   handler?.postMessage({ type, ...payload });
