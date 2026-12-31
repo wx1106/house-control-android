@@ -2,6 +2,7 @@ package dev.housecontrol.android.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.housecontrol.android.AppModel
@@ -49,7 +51,7 @@ fun SettingsScreen(model: AppModel, open: (Route) -> Unit, close: () -> Unit) {
         HomeSection(model, open)
         EarlierSection(model) { confirm = it }
         ShortcutsSection(model, open)
-        ConnectionsSection(model, open) { confirm = it }
+        ConnectionsSection(model, open)
         AboutSection()
     }
     confirm?.let { ConfirmDialog(it) { confirm = null } }
@@ -152,120 +154,98 @@ private fun ShortcutsSection(model: AppModel, open: (Route) -> Unit) {
     }
 }
 
-/** The platform connections, laid out right in Settings like the old Smart Life screen. */
+/** The platform connections: one tappable card per platform, right in Settings. */
 @Composable
-private fun ConnectionsSection(model: AppModel, open: (Route) -> Unit, confirm: (Confirmation) -> Unit) {
+private fun ConnectionsSection(model: AppModel, open: (Route) -> Unit) {
     val mijia = model.mijiaInfo
-    PlatformSection(
+    PlatformCard(
         title = "米家",
         icon = R.drawable.lucide_plug,
         tint = Palette.mijia,
         connected = mijia.optBoolean("connected"),
-        name = mijia.optString("account", "米家账号"),
-        connectedDetail = "已连接 · ${mijia.optInt("devices")} 台设备",
+        connectedAs = mijia.optString("account", "米家账号"),
         detail = "使用小米账号登录后，米家里的灯、空调和窗帘就能接入这个家。",
-        connectLabel = "连接米家",
-        onConnect = { open(Route.Mijia) },
-        confirm = confirm,
-        disconnectTitle = "断开米家？",
-        disconnectMessage = "米家设备将恢复为本机上的模拟设备。",
-        onDisconnect = { model.disconnect("mijia") },
+        connectedDetail = "已链接 ${mijia.optInt("devices")} 台设备",
+        onClick = { open(Route.Mijia) },
     )
     val ha = model.homeAssistantInfo
-    PlatformSection(
+    PlatformCard(
         title = "Home Assistant",
         icon = R.drawable.lucide_house_wifi,
         tint = Palette.homeAssistant,
         connected = ha.optBoolean("connected"),
-        name = model.homeAssistantName ?: "Home Assistant",
-        connectedDetail = ha.optString("url"),
+        connectedAs = model.homeAssistantName ?: "Home Assistant",
         detail = "连接本地 Home Assistant，控制其中接入的灯具、空调和窗帘。",
-        connectLabel = "连接 Home Assistant",
-        onConnect = { open(Route.HomeAssistant) },
-        confirm = confirm,
-        disconnectTitle = "断开 Home Assistant？",
-        disconnectMessage = "已链接的设备将恢复为本机上的模拟设备。",
-        onDisconnect = { model.disconnect("homeassistant") },
+        connectedDetail = ha.optString("url"),
+        onClick = { open(Route.HomeAssistant) },
     )
     val hue = model.hueInfo
-    PlatformSection(
+    PlatformCard(
         title = "Philips Hue",
         icon = R.drawable.lucide_lightbulb,
         tint = Palette.hue,
         connected = hue.optBoolean("connected"),
-        name = model.hueName ?: "Hue 桥接器",
-        connectedDetail = hue.optString("host"),
+        connectedAs = model.hueName ?: "Hue 桥接器",
         detail = "连接 Hue 桥接器，控制桥接器上的灯光。",
-        connectLabel = "连接 Philips Hue",
-        onConnect = { open(Route.Hue) },
-        confirm = confirm,
-        disconnectTitle = "断开 Philips Hue？",
-        disconnectMessage = "已链接的灯光将恢复为本机上的模拟设备。",
-        onDisconnect = { model.disconnect("hue") },
+        connectedDetail = hue.optString("host"),
+        onClick = { open(Route.Hue) },
     )
     if (model.hub.cloud != null) {
-        PlatformSection(
+        PlatformCard(
             title = "Smart Life",
             icon = R.drawable.lucide_plug,
             tint = Palette.smartLife,
             connected = model.smartLifeConnected,
-            name = model.smartLifeAccount.ifEmpty { "已登录" },
+            connectedAs = model.smartLifeAccount.ifEmpty { "Smart Life 账号" },
+            detail = "使用 Smart Life 或涂鸦智能账号登录后，户型里链接的灯和空调就会变成真实设备。",
             connectedDetail = when (model.linkedDevices) {
                 0 -> "此户型中未链接设备"
                 1 -> "正在控制 1 台设备"
                 else -> "正在控制 ${model.linkedDevices} 台设备"
             },
-            detail = "使用 Smart Life 或涂鸦智能账号登录后，户型里链接的灯和空调就会变成真实设备。",
-            connectLabel = "连接 Smart Life",
-            onConnect = { open(Route.SmartLife) },
-            confirm = confirm,
-            disconnectTitle = "退出 Smart Life 登录？",
-            disconnectMessage = "灯和空调将恢复为本机上的模拟设备。",
-            onDisconnect = { model.signOut() },
+            onClick = { open(Route.SmartLife) },
         )
     }
     Footnote("一个家里可以同时使用多个平台。连接后可在户型编辑器里把每盏灯、每台空调绑到具体设备。")
 }
 
+/** The whole card is the button; its small status line reads 未连接 or 已连接 xx. */
 @Composable
-private fun PlatformSection(
+private fun PlatformCard(
     title: String,
     icon: Int,
     tint: UiColor,
     connected: Boolean,
-    name: String,
-    connectedDetail: String,
+    connectedAs: String,
     detail: String,
-    connectLabel: String,
-    onConnect: () -> Unit,
-    confirm: (Confirmation) -> Unit,
-    disconnectTitle: String,
-    disconnectMessage: String,
-    onDisconnect: () -> Unit,
+    connectedDetail: String,
+    onClick: () -> Unit,
 ) {
     Section(title) {
-        if (connected) {
-            Card {
-                ListRow(icon, name, connectedDetail, tint, status = Palette.green)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("管理", Modifier.weight(1f), R.drawable.lucide_sliders_horizontal) { onConnect() }
-                SecondaryButton("断开连接", Modifier.width(130.dp), tint = Palette.red) {
-                    confirm(Confirmation(disconnectTitle, disconnectMessage, "断开连接") { onDisconnect() })
+        Card(modifier = Modifier.clickable(onClick = onClick), padding = 16.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(icon, tint)
+                Spacer(Modifier.width(14.dp))
+                androidx.compose.foundation.layout.Column(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        if (connected) "已连接 $connectedAs" else "未连接",
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (connected) Palette.green else Palette.faint,
+                        ),
+                    )
+                    Text(
+                        if (connected) connectedDetail else detail,
+                        style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp),
+                    )
                 }
+                Spacer(Modifier.width(6.dp))
+                Chevron()
             }
-        } else {
-            Card(padding = 16.dp) {
-                Row(verticalAlignment = Alignment.Top) {
-                    IconBadge(icon, tint)
-                    Spacer(Modifier.width(14.dp))
-                    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("未连接", style = Type.title)
-                        Text(detail, style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp))
-                    }
-                }
-            }
-            SecondaryButton(connectLabel, icon = R.drawable.lucide_link_2) { onConnect() }
         }
     }
 }
