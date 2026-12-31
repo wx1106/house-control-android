@@ -50,7 +50,7 @@ fun Screen(
     title: String,
     onBack: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
-    closeLabel: String = "Done",
+    closeLabel: String = "完成",
     trailing: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -61,7 +61,7 @@ fun Screen(
                     Modifier.align(Alignment.CenterStart).clip(CircleShape).clickable(onClick = onBack).padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(R.drawable.lucide_arrow_left), "Back", Modifier.size(22.dp), tint = Palette.text)
+                    Icon(painterResource(R.drawable.lucide_arrow_left), "返回", Modifier.size(22.dp), tint = Palette.text)
                 }
             }
             Text(

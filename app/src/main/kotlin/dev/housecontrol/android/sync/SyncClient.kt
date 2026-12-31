@@ -222,7 +222,7 @@ class SyncClient(private val context: Context, private val store: SecretStore, p
                 channel = null
                 // The handshake fails when the Mac's key was reset since this phone was paired.
                 if (error is SyncTransport.HandshakeFailure) {
-                    set(Status.Failed("${pairing.name} did not accept this pairing. Pair again on the computer: Pair Phone… (Pair iPhone… in older versions) in House Control's menu"))
+                    set(Status.Failed("${pairing.name} 没有接受这次配对。请在电脑上的 House Control 菜单里重新配对：配对手机…（旧版本为 配对 iPhone…）"))
                 } else if (running) {
                     set(Status.Searching)
                 }

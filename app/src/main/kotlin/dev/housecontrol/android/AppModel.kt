@@ -259,7 +259,7 @@ class AppModel(private val context: Context) {
     fun importPlan(data: ByteArray) {
         val plan = PlanStore.validate(data)
         savePlan(plan)
-        show(Banner(Banner.Kind.Success, "Floor plan imported"))
+        show(Banner(Banner.Kind.Success, "户型已导入"))
     }
 
     /** The plan the phone shows right now, as stored: the user's own, or a demo from the app. */
@@ -289,12 +289,12 @@ class AppModel(private val context: Context) {
         val data = try {
             plans.restore(earlier)
         } catch (_: Exception) {
-            show(Banner(Banner.Kind.Error, "Could not bring that home back"))
+            show(Banner(Banner.Kind.Error, "无法恢复该家"))
             return
         }
         reloadHome()
         sync.sendPlan(data)
-        show(Banner(Banner.Kind.Success, "${earlier.name} is back"))
+        show(Banner(Banner.Kind.Success, "已恢复「${earlier.name}」"))
     }
 
     /** Starts a new home on this phone: an empty one with one room, or a copy of a demo layout. The editor opens on it. */
@@ -304,7 +304,7 @@ class AppModel(private val context: Context) {
         try {
             savePlan(plan)
         } catch (_: Exception) {
-            show(Banner(Banner.Kind.Error, "Could not create the home"))
+            show(Banner(Banner.Kind.Error, "无法创建家"))
             return
         }
         showSettings = false
@@ -368,7 +368,7 @@ class AppModel(private val context: Context) {
             "exportPlan" -> {
                 val config = message.optJSONObject("config") ?: return
                 editorPending = message
-                fileRequest = FileRequest.Export(PlanStore.encode(config), config.optString("name", "Home"))
+                fileRequest = FileRequest.Export(PlanStore.encode(config), config.optString("name", "家"))
             }
             else -> handleService(message) { editor.reply(message, it) }
         }
@@ -392,7 +392,7 @@ class AppModel(private val context: Context) {
         }
         if (data == null) { editor.reply(message, jsonOf("cancelled" to true)); return }
         val json = runCatching { JSONObject(String(data, Charsets.UTF_8)) }.getOrNull()
-        if (json == null) editor.reply(message, jsonOf("error" to "This file is not a floor plan."))
+        if (json == null) editor.reply(message, jsonOf("error" to "这个文件不是户型文件。"))
         else editor.reply(message, jsonOf("config" to json))
     }
 
@@ -544,7 +544,7 @@ class AppModel(private val context: Context) {
         try {
             savePlan(editor.plan)
         } catch (_: Exception) {
-            show(Banner(Banner.Kind.Error, "Could not save the floor plan"))
+            show(Banner(Banner.Kind.Error, "无法保存户型"))
         }
     }
 
@@ -593,7 +593,7 @@ class AppModel(private val context: Context) {
         prefs.edit().putBoolean("welcomed", true).apply()
         showWelcome = false
         web.haptic("success")
-        show(Banner(Banner.Kind.Sync, "Paired with ${pairing.name}"))
+        show(Banner(Banner.Kind.Sync, "已与 ${pairing.name} 配对"))
         if (active) sync.start()
     }
 
@@ -659,8 +659,8 @@ class AppModel(private val context: Context) {
             remote.isEmpty() || remote == syncedRevision -> sync.sendPlan(localData) // only this phone changed it
             local == syncedRevision -> adopt(state)
             state.plan != null -> {
-                val theirs = runCatching { PlanStore.validate(state.plan).string("name") }.getOrNull() ?: "Home"
-                planChoice = PlanChoice(state.macName, theirs, plans.customPlanName ?: "Home", state.plan)
+                val theirs = runCatching { PlanStore.validate(state.plan).string("name") }.getOrNull() ?: "家"
+                planChoice = PlanChoice(state.macName, theirs, plans.customPlanName ?: "家", state.plan)
             }
         }
     }
@@ -675,7 +675,7 @@ class AppModel(private val context: Context) {
         try {
             plans.saveCustom(data, select = first || plans.activePlan == "custom")
         } catch (_: Exception) {
-            show(Banner(Banner.Kind.Error, "Could not save the floor plan"))
+            show(Banner(Banner.Kind.Error, "无法保存户型"))
             return
         }
         syncedRevision = PlanStore.revision(data)
@@ -683,7 +683,7 @@ class AppModel(private val context: Context) {
         editorWeb?.call("planArrived", plans.customPlan() ?: JSONObject(), state.macName)
         web.haptic("success")
         show(Banner(Banner.Kind.Sync,
-            if (first) "${plans.customPlanName ?: "Your home"} arrived from ${state.macName}" else "Updated from ${state.macName}"))
+            if (first) "已从 ${state.macName} 收到「${plans.customPlanName ?: "你的家"}」" else "已从 ${state.macName} 更新"))
     }
 
     /** The answer to a [PlanChoice]. */
@@ -692,11 +692,11 @@ class AppModel(private val context: Context) {
         planChoice = null
         if (keepPhone) {
             if (plans.customPlanFile.exists() && sync.sendPlan(plans.customPlanFile.readBytes())) {
-                show(Banner(Banner.Kind.Sync, "Sent to ${choice.macName}"))
+                show(Banner(Banner.Kind.Sync, "已发送到 ${choice.macName}"))
             } else {
                 // Next time the Mac shows this plan unchanged, ours goes over.
                 syncedRevision = PlanStore.revision(choice.macPlan)
-                show(Banner(Banner.Kind.Warning, "${choice.macName} is not connected; it gets your plan next time"))
+                show(Banner(Banner.Kind.Warning, "${choice.macName} 未连接；下次连接时会收到你的户型"))
             }
         } else {
             adopt(SyncState(choice.macName, PlanStore.revision(choice.macPlan), choice.macPlan, suggestedUserCode, false))
@@ -709,7 +709,7 @@ class AppModel(private val context: Context) {
     private val smartLifeUserCode get() = hub.cloud?.userCode ?: ""
 
     suspend fun beginLogin(userCode: String): Pair<String, String> =
-        hub.cloud?.beginLogin(userCode) ?: throw IllegalStateException("Smart Life is not part of this build")
+        hub.cloud?.beginLogin(userCode) ?: throw IllegalStateException("此版本不包含 Smart Life")
 
     /** True once the login was confirmed in the Smart Life app. */
     suspend fun finishLogin(token: String, userCode: String): Boolean {
@@ -772,13 +772,13 @@ class AppModel(private val context: Context) {
     val hueInfo: JSONObject get() = hub.hue.info
 
     /** True when at least one platform's devices can be linked. */
-    val hasAnyConnection get() = smartLifeConnected || homeAssistantName != null || hueName != null
+    val hasAnyConnection get() = smartLifeConnected || homeAssistantName != null || hueName != null || hub.mijia.isConnected
 
     private fun refreshConnections() {
         val ha = hub.homeAssistant.info
         homeAssistantName = if (ha.optBoolean("connected")) ha.optString("name", "Home Assistant") else null
         val hue = hub.hue.info
-        hueName = if (hue.optBoolean("connected")) hue.optString("name", "Hue Bridge") else null
+        hueName = if (hue.optBoolean("connected")) hue.optString("name", "Hue 桥接器") else null
         smartLifeConnected = hub.cloud?.isSmartLifeConnected ?: false
         smartLifeAccount = hub.cloud?.account ?: ""
         linkedDevices = hub.linkedDeviceCount

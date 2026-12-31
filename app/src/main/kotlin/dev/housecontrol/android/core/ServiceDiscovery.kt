@@ -80,7 +80,7 @@ class ServiceDiscovery(context: Context) {
         val list = runCatching { JSONArray(Http.client.fetch(Http.request("https://discovery.meethue.com/").build()).text) }.getOrNull()
         return JSONArray(list.objects().mapNotNull { b ->
             val ip = b.string("internalipaddress") ?: return@mapNotNull null
-            jsonOf("name" to "Hue Bridge", "host" to ip, "bridgeId" to b.optString("id"))
+            jsonOf("name" to "Hue 桥接器", "host" to ip, "bridgeId" to b.optString("id"))
         })
     }
 }

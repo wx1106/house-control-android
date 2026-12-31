@@ -56,7 +56,7 @@ class HueService(
         }
     }
 
-    class ButtonNotPressed : ServiceFailure("Press the round button on the Hue Bridge.")
+    class ButtonNotPressed : ServiceFailure("请按下 Hue 桥接器上的圆形按钮。")
 
     private var config: Config? = vault.readText()?.let { runCatching { Config.from(JSONObject(it)) }.getOrNull() }
     private var stream: Job? = null
@@ -71,7 +71,7 @@ class HueService(
     override val info: JSONObject
         get() {
             val c = config ?: return jsonOf("connected" to false)
-            return jsonOf("connected" to true, "host" to c.host, "name" to (c.name ?: "Hue Bridge"), "bridgeId" to (c.bridgeId ?: ""))
+            return jsonOf("connected" to true, "host" to c.host, "name" to (c.name ?: "Hue 桥接器"), "bridgeId" to (c.bridgeId ?: ""))
         }
 
     val shareable: JSONObject? get() = config?.json()
@@ -107,21 +107,21 @@ class HueService(
      */
     suspend fun pair(rawHost: String, bridgeId: String? = null, name: String? = null) {
         val host = rawHost.trim().removePrefix("https://").removePrefix("http://").trim('/')
-        if (host.isEmpty()) throw ServiceFailure("Enter the bridge’s address")
+        if (host.isEmpty()) throw ServiceFailure("请输入桥接器的地址")
         val trust = BridgeTrust(null) // trust on first use, remember below
         val body = jsonOf("devicetype" to deviceType, "generateclientkey" to true)
         val answer = try {
             trust.client().fetch(Http.request("https://$host/api").post(Http.body(body.toString())).build())
         } catch (e: Exception) {
-            throw ServiceFailure("No Hue Bridge answered at $host: ${e.readable}")
+            throw ServiceFailure("$host 上没有 Hue 桥接器响应：${e.readable}")
         }
         val first = runCatching { JSONArray(answer.text).optJSONObject(0) }.getOrNull() ?: JSONObject()
         first.optJSONObject("error")?.let { error ->
             if (error.optInt("type") == 101) throw ButtonNotPressed()
-            throw ServiceFailure("The bridge said: ${error.optString("description", "error")}")
+            throw ServiceFailure("桥接器返回：${error.optString("description", "error")}")
         }
         val key = first.optJSONObject("success")?.string("username")
-            ?: throw ServiceFailure("The bridge at $host did not answer like a Hue Bridge")
+            ?: throw ServiceFailure("$host 上的设备不像 Hue 桥接器")
         var paired = Config(host, key, bridgeId, name, trust.seen)
         config = paired
         // Fill in the bridge's own name for the editor.
@@ -173,8 +173,8 @@ class HueService(
         for (sensor in sensors.await()) {
             val id = sensor.string("id") ?: continue
             val owner = sensor.optJSONObject("owner")?.optString("rid") ?: ""
-            out += ServiceDevice(id, deviceName[owner] ?: "Hue sensor", DeviceKind.SENSOR, roomOf[owner],
-                online = owner !in offline, detail = "temperature sensor")
+            out += ServiceDevice(id, deviceName[owner] ?: "Hue 传感器", DeviceKind.SENSOR, roomOf[owner],
+                online = owner !in offline, detail = "温度传感器")
         }
         out.sortedWith(compareBy({ it.kind.raw }, { it.name }))
     }
@@ -196,12 +196,12 @@ class HueService(
     }
 
     override suspend fun send(kind: DeviceKind, id: String, patch: JSONObject, state: JSONObject) {
-        if (kind != DeviceKind.LIGHT) throw ServiceFailure("Hue has no air conditioners")
+        if (kind != DeviceKind.LIGHT) throw ServiceFailure("Hue 不支持空调")
         val body = lightBody(DeviceKind.withPower(patch, state))
         if (body.length() == 0) return
         val answer = call("PUT", "/clip/v2/resource/light/$id", body)
         answer.optJSONArray("errors").objects().firstOrNull()?.let {
-            throw ServiceFailure("Hue: ${it.string("description") ?: "the bridge refused the change"}")
+            throw ServiceFailure("Hue：${it.string("description") ?: "桥接器拒绝了这次修改"}")
         }
     }
 
@@ -223,7 +223,7 @@ class HueService(
             if (light.has("color_temperature")) caps += "temp"
             if (light.has("color")) caps += "color"
             val archetype = metadata?.string("archetype") ?: "light"
-            return ServiceDevice(id, metadata?.string("name") ?: "Hue light", DeviceKind.LIGHT, capabilities = caps,
+            return ServiceDevice(id, metadata?.string("name") ?: "Hue 灯", DeviceKind.LIGHT, capabilities = caps,
                 detail = "${archetype.replace("_", " ")} · " + if (caps.isEmpty()) "on/off" else caps.joinToString(", "))
         }
 
@@ -267,19 +267,19 @@ class HueService(
     private suspend fun get(path: String): List<JSONObject> = call("GET", path).optJSONArray("data").objects()
 
     private suspend fun call(method: String, path: String, body: JSONObject? = null): JSONObject {
-        val c = config ?: throw ServiceFailure("Pair a Hue Bridge first")
+        val c = config ?: throw ServiceFailure("请先配对 Hue 桥接器")
         val request = Http.request("https://${c.host}$path").header("hue-application-key", c.key)
             .method(method, body?.let { Http.body(it.toString()) }).build()
         val answer = try {
             BridgeTrust(c.certificate).client().fetch(request)
         } catch (e: Exception) {
-            throw ServiceFailure("The Hue Bridge at ${c.host} did not answer: ${e.readable}")
+            throw ServiceFailure("${c.host} 上的 Hue 桥接器没有响应：${e.readable}")
         }
-        if (answer.code == 401 || answer.code == 403) throw ServiceFailure("The Hue Bridge no longer accepts this phone’s key. Pair it again.")
+        if (answer.code == 401 || answer.code == 403) throw ServiceFailure("Hue 桥接器不再接受这台手机的密钥，请重新配对。")
         val json = runCatching { JSONObject(answer.text) }.getOrDefault(JSONObject())
         if (answer.code !in 200..299) {
-            val reason = json.optJSONArray("errors").objects().firstOrNull()?.string("description") ?: "status ${answer.code}"
-            throw ServiceFailure("Hue: $reason")
+            val reason = json.optJSONArray("errors").objects().firstOrNull()?.string("description") ?: "状态码 ${answer.code}"
+            throw ServiceFailure("Hue：$reason")
         }
         return json
     }
@@ -322,14 +322,14 @@ class BridgeTrust(private val pinned: String?) : X509TrustManager {
         private set
 
     override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String?) {
-        val leaf = chain.firstOrNull() ?: throw CertificateException("No certificate")
+        val leaf = chain.firstOrNull() ?: throw CertificateException("没有证书")
         val fingerprint = MessageDigest.getInstance("SHA-256").digest(leaf.encoded).joinToString("") { "%02x".format(it) }
         seen = fingerprint
-        if (pinned != null && pinned != fingerprint) throw CertificateException("This is not the Hue Bridge that was paired.")
+        if (pinned != null && pinned != fingerprint) throw CertificateException("这不是之前配对的那台 Hue 桥接器。")
     }
 
     override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) =
-        throw CertificateException("Not a server")
+        throw CertificateException("不是服务器")
 
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 

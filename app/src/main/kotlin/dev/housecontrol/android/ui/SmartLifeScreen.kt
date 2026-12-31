@@ -126,7 +126,7 @@ fun SmartLifeScreen(model: AppModel, back: () -> Unit, done: () -> Unit) {
             if (model.finishLogin(token, userCode)) return@LaunchedEffect
         }
         login = null
-        problem = "The code expired before it was scanned. Show a new one."
+        problem = "二维码还没被扫描就已过期。请重新生成一个。"
     }
 
     Screen("Smart Life", onBack = back) {
@@ -141,9 +141,9 @@ fun SmartLifeScreen(model: AppModel, back: () -> Unit, done: () -> Unit) {
                             IconBadge(R.drawable.lucide_laptop, Palette.green)
                             Spacer(Modifier.width(14.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("The code is on $mac", style = Type.title)
-                                Text("Switch to Smart Life on this phone, tap the scanner on its Home tab and point it at the computer's screen. " +
-                                    "The code stays there while you are away; come back here when you have confirmed.",
+                                Text("二维码已显示在 $mac 上", style = Type.title)
+                                Text("在这台手机上切到 Smart Life，点「首页」里的扫一扫，对准电脑屏幕。" +
+                                    "离开期间二维码会一直显示，确认后再回到这里。",
                                     style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp))
                             }
                         }
@@ -151,36 +151,36 @@ fun SmartLifeScreen(model: AppModel, back: () -> Unit, done: () -> Unit) {
                 } else {
                     Card(padding = 16.dp) {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Text("Scan it with Smart Life on this phone", style = Type.title)
-                            Step(1, "Save the code to the gallery (below).")
-                            Step(2, "In Smart Life tap **+** → **Scan**, then the **album** icon, and pick the code.")
-                            Step(3, "Confirm the login and come back here.")
-                            Text("Or show it on another screen: share it to a computer or tablet, or pair a Mac or PC and it appears there.",
+                            Text("用这台手机上的 Smart Life 扫码", style = Type.title)
+                            Step(1, "先把二维码保存到相册（见下方）。")
+                            Step(2, "在 Smart Life 里点 **+** → **扫一扫**，再点 **相册** 图标，选择刚保存的二维码。")
+                            Step(3, "确认登录后回到这里。")
+                            Text("也可以显示在另一块屏幕上：分享到电脑或平板，或与 Mac / PC 配对后它会在那边显示。",
                                 style = TextStyle(fontSize = 13.5.sp, color = Palette.faint, lineHeight = 18.sp))
                         }
                     }
                 }
                 val bitmap = remember(ticket.second) { QrCode.bitmap(ticket.second, 12).asImageBitmap() }
                 Box(Modifier.size(250.dp).clip(RoundedCornerShape(24.dp)).background(Color.White).padding(18.dp)) {
-                    Image(bitmap, "Smart Life sign-in code", Modifier.fillMaxWidth(), filterQuality = FilterQuality.None)
+                    Image(bitmap, "Smart Life 登录二维码", Modifier.fillMaxWidth(), filterQuality = FilterQuality.None)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(16.dp), color = Palette.muted, strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("Waiting for you to confirm in Smart Life…", style = TextStyle(fontSize = 14.sp, color = Palette.muted))
+                    Text("等待你在 Smart Life 中确认…", style = TextStyle(fontSize = 14.sp, color = Palette.muted))
                 }
                 if (!onMac) {
-                    PrimaryButton(if (saved == true) "Saved to the gallery" else "Save code to the gallery",
+                    PrimaryButton(if (saved == true) "已保存到相册" else "保存二维码到相册",
                         icon = if (saved == true) R.drawable.lucide_circle_check else R.drawable.lucide_image_down) { save() }
-                    if (saved == false) Problem("House Control could not add the picture. Share the code instead.")
+                    if (saved == false) Problem("House Control 无法保存图片。请改用分享。")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SecondaryButton("Share code", Modifier.weight(1f), R.drawable.lucide_share_2) { share(context, ticket.second) }
+                    SecondaryButton("分享二维码", Modifier.weight(1f), R.drawable.lucide_share_2) { share(context, ticket.second) }
                     if (!onMac && model.macName != null) {
-                        SecondaryButton("Show on computer", Modifier.weight(1f), R.drawable.lucide_laptop) { onMac = model.showOnMac(ticket.second) }
+                        SecondaryButton("在电脑上显示", Modifier.weight(1f), R.drawable.lucide_laptop) { onMac = model.showOnMac(ticket.second) }
                     }
                 }
-                TextLink("Cancel", color = Palette.muted) {
+                TextLink("取消", color = Palette.muted) {
                     model.showOnMac(null)
                     login = null
                     saved = null
@@ -188,20 +188,20 @@ fun SmartLifeScreen(model: AppModel, back: () -> Unit, done: () -> Unit) {
             }
             else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Card(padding = 16.dp) {
-                    InputField("User Code", userCode, { userCode = it }, "From the Smart Life app", monospace = true,
+                    InputField("用户代码", userCode, { userCode = it }, "在 Smart Life App 中查看", monospace = true,
                         imeAction = ImeAction.Go, onSubmit = { if (userCode.isNotBlank()) begin() })
                     if (model.suggestedUserCode.isNotEmpty() && userCode == model.suggestedUserCode) {
                         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(painterResource(R.drawable.lucide_laptop), null, Modifier.size(15.dp), tint = Palette.muted)
                             Spacer(Modifier.width(6.dp))
-                            Text("Filled in from your computer", style = TextStyle(fontSize = 13.sp, color = Palette.muted))
+                            Text("已从电脑自动填入", style = TextStyle(fontSize = 13.sp, color = Palette.muted))
                         }
                     }
                 }
                 problem?.let { Problem(it) }
-                PrimaryButton("Show sign-in code", icon = R.drawable.lucide_qr_code, enabled = userCode.isNotBlank(), busy = busy) { begin() }
-                HelpCard("Where is the User Code?", "In the Smart Life (or Tuya Smart) app: **Me → Settings → Account and Security**, at the " +
-                    "bottom of the list. No Tuya developer account is needed.")
+                PrimaryButton("显示登录二维码", icon = R.drawable.lucide_qr_code, enabled = userCode.isNotBlank(), busy = busy) { begin() }
+                HelpCard("用户代码在哪里？", "在 Smart Life（或涂鸦智能）App 中：**我 → 设置 → 账号与安全**，在" +
+                    "列表最下方。不需要涂鸦开发者账号。")
             }
         }
     }
@@ -222,16 +222,16 @@ private fun Step(number: Int, text: String) {
 private fun Connected(model: AppModel, done: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 50.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Icon(painterResource(R.drawable.lucide_shield_check), null, Modifier.size(72.dp), tint = Palette.green)
-        Text("Smart Life is connected", style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Palette.text))
+        Text("Smart Life 已连接", style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Palette.text))
         Text(
             when (model.linkedDevices) {
-                0 -> "Now link the lamps and air conditioners of your plan to your devices: Settings → Devices, or in the editor."
-                1 -> "1 device in your floor plan is now the real thing."
-                else -> "${model.linkedDevices} devices in your floor plan are now the real thing."
+                0 -> "现在把户型里的灯和空调链接到真实设备：设置 → 设备，或在编辑器里操作。"
+                1 -> "户型里的 1 台设备已经接入真实设备。"
+                else -> "户型里的 ${model.linkedDevices} 台设备已经接入真实设备。"
             },
             Modifier.padding(horizontal = 20.dp), style = TextStyle(fontSize = 15.sp, color = Palette.muted, textAlign = TextAlign.Center),
         )
-        PrimaryButton("Done", onClick = done)
+        PrimaryButton("完成", onClick = done)
     }
 }
 
@@ -253,5 +253,5 @@ private fun share(context: Context, content: String) {
     file.writeBytes(QrCode.png(content, 16))
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(send, "Smart Life sign-in code"))
+    context.startActivity(Intent.createChooser(send, "Smart Life 登录二维码"))
 }

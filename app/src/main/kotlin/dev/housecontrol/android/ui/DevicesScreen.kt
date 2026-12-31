@@ -46,12 +46,14 @@ fun serviceTint(service: String) = when (service) {
     "smartlife" -> Palette.smartLife
     "homeassistant" -> Palette.homeAssistant
     "hue" -> Palette.hue
+    "mijia" -> Palette.smartLife
     else -> Palette.warm
 }
 
 fun serviceIcon(service: String) = when (service) {
     "smartlife" -> R.drawable.lucide_plug
     "homeassistant" -> R.drawable.lucide_house_wifi
+    "mijia" -> R.drawable.lucide_plug
     else -> R.drawable.lucide_lightbulb
 }
 
@@ -59,6 +61,7 @@ fun serviceTitle(service: String) = when (service) {
     "smartlife" -> "Smart Life"
     "homeassistant" -> "Home Assistant"
     "hue" -> "Philips Hue"
+    "mijia" -> "米家"
     else -> "Apple Home"
 }
 
@@ -101,7 +104,7 @@ fun DevicesScreen(model: AppModel, back: () -> Unit) {
             else -> "light"
         }
         DevicePicker(
-            title = if (current.sensor) "${current.item.name} · room temperature" else current.item.name,
+            title = if (current.sensor) "${current.item.name} · 室温" else current.item.name,
             kind = kind,
             current = if (current.sensor) current.item.sensor else current.item.link,
             used = editor?.usedDevices.orEmpty(),
@@ -120,18 +123,18 @@ fun DevicesScreen(model: AppModel, back: () -> Unit) {
         return
     }
 
-    Screen("Devices", onBack = back, trailing = {
+    Screen("设备", onBack = back, trailing = {
         if (loading) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(18.dp), color = Palette.muted, strokeWidth = 2.dp)
-        else if (model.hasAnyConnection) TextLink("Refresh", color = Palette.accent) { load() }
+        else if (model.hasAnyConnection) TextLink("刷新", color = Palette.accent) { load() }
     }) {
         if (!model.hasAnyConnection) {
             Card(padding = 16.dp) {
                 Row(verticalAlignment = Alignment.Top) {
                     IconBadge(R.drawable.lucide_link_2, Palette.warm)
                     Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Nothing connected yet", style = Type.title)
-                        Text((if (BuildConfig.SMART_LIFE) "Connect Smart Life, Home Assistant or Philips Hue" else "Connect Home Assistant or Philips Hue") +
-                            " in Settings first; their devices then appear here to choose from.",
+                        Text("尚未连接任何平台", style = Type.title)
+                        Text((if (BuildConfig.SMART_LIFE) "请先在设置里连接 Smart Life、Home Assistant 或 Philips Hue" else "请先在设置里连接 Home Assistant 或 Philips Hue") +
+                            "，连接后它们的设备会出现在这里供选择。",
                             style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp))
                     }
                 }
@@ -155,8 +158,8 @@ fun DevicesScreen(model: AppModel, back: () -> Unit) {
                                         .padding(start = 66.dp, end = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("Room temperature", Modifier.weight(1f), style = TextStyle(fontSize = 14.sp, color = Palette.muted))
-                                    Text(sensor?.name ?: if (item.sensor != null) "Linked" else "From the AC",
+                                    Text("室温", Modifier.weight(1f), style = TextStyle(fontSize = 14.sp, color = Palette.muted))
+                                    Text(sensor?.name ?: if (item.sensor != null) "已链接" else "使用空调读数",
                                         style = TextStyle(fontSize = 14.sp, color = if (item.sensor != null) Palette.text else Palette.faint))
                                     Chevron()
                                 }
@@ -167,15 +170,15 @@ fun DevicesScreen(model: AppModel, back: () -> Unit) {
             }
             if (editor.items.isEmpty()) {
                 Card(padding = 16.dp) {
-                    Text("This home has no lamps or air conditioners yet. Add your devices to a room, or draw them in the editor.", style = Type.body)
+                    Text("这个家还没有灯或空调。可以把设备添加到房间，或在编辑器里绘制。", style = Type.body)
                 }
             }
         }
-        if (model.hasAnyConnection) PrimaryButton("Add devices to a room", icon = R.drawable.lucide_plus, enabled = loaded) { adding = true }
+        if (model.hasAnyConnection) PrimaryButton("添加设备到房间", icon = R.drawable.lucide_plus, enabled = loaded) { adding = true }
         Footnote(when {
-            model.activePlan != "custom" -> "Linking a device turns this demo into your own home, saved on this phone."
-            model.macName != null -> "Changes are saved at once and reach ${model.macName}."
-            else -> "Changes are saved at once."
+            model.activePlan != "custom" -> "链接设备后，这个示例会变成你自己的家，保存在本机。"
+            model.macName != null -> "改动会立即保存，并同步到 ${model.macName}。"
+            else -> "改动会立即保存。"
         })
     }
 }
@@ -186,9 +189,9 @@ private fun ItemRow(item: PlanEditor.Item, device: RealDevice?, onClick: () -> U
     val icon = if (item.kind == DeviceKind.AC) R.drawable.lucide_air_vent else R.drawable.lucide_lamp_ceiling
     val tint = link?.let { serviceTint(it.service) } ?: Palette.faint
     val detail = when {
-        link == null -> "Simulated"
+        link == null -> "模拟设备"
         device == null -> serviceTitle(link.service)
-        !device.online -> "${device.name} · ${serviceTitle(link.service)} · offline"
+        !device.online -> "${device.name} · ${serviceTitle(link.service)} · 离线"
         else -> "${device.name} · ${serviceTitle(link.service)}"
     }
     ListRow(icon, item.name, detail, tint, onClick, status = if (link != null) (if (device?.online == false) Palette.red else Palette.green) else null) { Chevron() }
@@ -202,16 +205,16 @@ private fun DevicePicker(
 ) {
     Screen(title, onBack = close) {
         Card {
-            ListRow(R.drawable.lucide_unlink, if (kind == "sensor") "From the air conditioner" else "None — simulated",
-                if (kind == "sensor") "The AC's own reading, or a simulated one" else "Shown in the 3D view, controls nothing",
+            ListRow(R.drawable.lucide_unlink, if (kind == "sensor") "使用空调读数" else "不链接 — 模拟设备",
+                if (kind == "sensor") "使用空调自己的读数，或模拟数值" else "只在 3D 视图里显示，不控制任何设备",
                 Palette.faint, onClick = { choose(null) }) { Check(current == null) }
         }
         val candidates = devices.filter { it.kind == kind }
         if (candidates.isEmpty()) Footnote(when (kind) {
-            "sensor" -> "No temperature sensors on the connected platforms."
-            "ac" -> "No air conditioners on the connected platforms."
-            "cover" -> "No curtains on the connected platforms."
-            else -> "No lights or plugs on the connected platforms."
+            "sensor" -> "已连接的平台里没有温度传感器。"
+            "ac" -> "已连接的平台里没有空调。"
+            "cover" -> "已连接的平台里没有窗帘。"
+            else -> "已连接的平台里没有灯或插座。"
         })
         for ((service, list) in candidates.groupBy { it.service }) {
             Section(serviceTitle(service)) {
@@ -219,7 +222,7 @@ private fun DevicePicker(
                     list.forEachIndexed { i, device ->
                         if (i > 0) RowDivider()
                         val usedBy = used[device.ref]?.takeIf { device.ref != current }
-                        val detail = listOfNotNull(device.detail.ifEmpty { null }, usedBy?.let { "used by $it" }, if (!device.online) "offline" else null).joinToString(" · ")
+                        val detail = listOfNotNull(device.detail.ifEmpty { null }, usedBy?.let { "已被 $it 使用" }, if (!device.online) "离线" else null).joinToString(" · ")
                         ListRow(serviceIcon(service), device.name, detail.ifEmpty { null }, if (device.online) serviceTint(service) else Palette.faint,
                             onClick = { choose(device) }) { Check(device.ref == current) }
                     }
@@ -238,20 +241,20 @@ private fun AddDevicesScreen(
     var room by remember { mutableStateOf(rooms.firstOrNull()?.id ?: NEW_ROOM) }
     var roomName by remember { mutableStateOf("") }
     val candidates = devices.filter { it.kind != "sensor" && it.ref !in used }
-    Screen("Add devices", onBack = close) {
-        Section("Room") {
+    Screen("添加设备", onBack = close) {
+        Section("房间") {
             Card {
                 rooms.forEachIndexed { i, r ->
                     if (i > 0) RowDivider()
                     ListRow(R.drawable.lucide_square_dashed, r.title, null, Palette.accent, onClick = { room = r.id }) { Check(room == r.id) }
                 }
                 if (rooms.isNotEmpty()) RowDivider()
-                ListRow(R.drawable.lucide_house_plus, "New room…", null, Palette.warm, onClick = { room = NEW_ROOM }) { Check(room == NEW_ROOM) }
+                ListRow(R.drawable.lucide_house_plus, "新建房间…", null, Palette.warm, onClick = { room = NEW_ROOM }) { Check(room == NEW_ROOM) }
             }
-            if (room == NEW_ROOM) Card(padding = 16.dp) { InputField("Name of the room", roomName, { roomName = it }, "Kitchen") }
+            if (room == NEW_ROOM) Card(padding = 16.dp) { InputField("房间名称", roomName, { roomName = it }, "厨房") }
         }
-        Section("Devices") {
-            if (candidates.isEmpty()) Footnote("Every device of the connected platforms is in the plan already.")
+        Section("设备") {
+            if (candidates.isEmpty()) Footnote("已连接平台的所有设备都已经在户型里了。")
             else Card {
                 candidates.forEachIndexed { i, device ->
                     if (i > 0) RowDivider()
@@ -261,10 +264,10 @@ private fun AddDevicesScreen(
                         serviceTint(device.service), onClick = { chosen = if (key in chosen) chosen - key else chosen + key }) { Check(key in chosen) }
                 }
             }
-            Footnote("They are spread over the room; drag them into place later in the editor.")
+            Footnote("它们会分散摆放在房间里，稍后可在编辑器中拖动到位。")
         }
         PrimaryButton(
-            if (chosen.isEmpty()) "Add" else "Add ${chosen.size}",
+            if (chosen.isEmpty()) "添加" else "添加 ${chosen.size} 台",
             enabled = chosen.isNotEmpty() && (room != NEW_ROOM || roomName.isNotBlank()),
         ) {
             val picked = candidates.filter { "${it.service}|${it.deviceId}" in chosen }.map { it.raw }

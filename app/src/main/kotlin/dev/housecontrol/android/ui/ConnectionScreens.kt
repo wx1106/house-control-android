@@ -108,26 +108,26 @@ fun HomeAssistantScreen(model: AppModel, insideEditor: Boolean, open: (Route) ->
     Screen("Home Assistant", onBack = back) {
         val name = model.homeAssistantName
         if (name != null) {
-            Section("Server") {
+            Section("服务器") {
                 Card {
                     val info = model.homeAssistantInfo
-                    val line = listOfNotNull(info.optString("url"), info.optString("version").takeIf { it.isNotEmpty() }?.let { "version $it" })
+                    val line = listOfNotNull(info.optString("url"), info.optString("version").takeIf { it.isNotEmpty() }?.let { "版本 $it" })
                         .joinToString(" · ")
                     ListRow(R.drawable.lucide_house_wifi, name, line, Palette.homeAssistant, status = Palette.green)
                 }
-                if (!insideEditor) PrimaryButton("Link devices to your plan", icon = R.drawable.lucide_link_2) { open(Route.Devices) }
-                SecondaryButton("Disconnect", tint = Palette.red) {
-                    confirm = Confirmation("Disconnect Home Assistant?", "Its devices go back to being simulated, here and on your paired computer.",
-                        "Disconnect") { model.disconnect("homeassistant") }
+                if (!insideEditor) PrimaryButton("把设备链接到户型", icon = R.drawable.lucide_link_2) { open(Route.Devices) }
+                SecondaryButton("断开连接", tint = Palette.red) {
+                    confirm = Confirmation("断开 Home Assistant？", "它的设备将恢复为模拟状态（本机和已配对的电脑都一样）。",
+                        "断开连接") { model.disconnect("homeassistant") }
                 }
-                Footnote("Connected on this phone or on your paired computer, it works on both: they share the connection over their encrypted link.")
+                Footnote("在这台手机或已配对的电脑上连接后，两端都能使用：它们会通过加密连接共享这份连接信息。")
             }
         } else {
-            Section("On this Wi-Fi") {
+            Section("同一 Wi-Fi 下") {
                 Card {
                     when {
-                        scanning -> Busy("Looking for Home Assistant…")
-                        found.isEmpty() -> Text("None found by itself. Type its address below.", Modifier.padding(16.dp), style = Type.body)
+                        scanning -> Busy("正在寻找 Home Assistant…")
+                        found.isEmpty() -> Text("没有自动找到。请在下方输入它的地址。", Modifier.padding(16.dp), style = Type.body)
                         else -> found.forEachIndexed { i, server ->
                             if (i > 0) RowDivider()
                             val address = server.optString("url")
@@ -136,22 +136,22 @@ fun HomeAssistantScreen(model: AppModel, insideEditor: Boolean, open: (Route) ->
                         }
                     }
                 }
-                if (!scanning) TextLink("Look again", R.drawable.lucide_radar) { scope.launch { scan() } }
+                if (!scanning) TextLink("重新搜索", R.drawable.lucide_radar) { scope.launch { scan() } }
             }
-            Section("Connect") {
+            Section("连接") {
                 Card(padding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        InputField("Address", url, { url = it }, "http://homeassistant.local:8123", keyboard = KeyboardType.Uri, imeAction = ImeAction.Next)
-                        InputField("Long-lived access token", token, { token = it }, "Paste it here", secret = true, imeAction = ImeAction.Go,
+                        InputField("地址", url, { url = it }, "http://homeassistant.local:8123", keyboard = KeyboardType.Uri, imeAction = ImeAction.Next)
+                        InputField("长期访问令牌", token, { token = it }, "粘贴到这里", secret = true, imeAction = ImeAction.Go,
                             onSubmit = { if (url.isNotBlank() && token.isNotBlank()) connect() })
                     }
                 }
                 problem?.let { Problem(it) }
-                PrimaryButton("Connect", enabled = url.isNotBlank() && token.isNotBlank(), busy = busy) { connect() }
-                HelpCard("Where is the token?", "In Home Assistant open your profile (your name at the bottom of the sidebar) → **Security**. " +
-                    "Under **Long-lived access tokens** tap **Create token**, name it “House Control” and copy it.")
-                Footnote("The token stays on this phone, encrypted with a key that never leaves it, and goes to the computer you paired, over " +
-                    "your encrypted link. Lights, switches, climate devices and temperature sensors can then be linked to your plan.")
+                PrimaryButton("连接", enabled = url.isNotBlank() && token.isNotBlank(), busy = busy) { connect() }
+                HelpCard("令牌在哪里？", "在 Home Assistant 中打开个人资料（侧边栏最下方的名字）→ **安全**。" +
+                    "在 **长期访问令牌** 下点 **创建令牌**，名字填 “House Control”，然后复制。")
+                Footnote("令牌加密保存在本机，密钥不会离开手机；也会通过加密连接发给你已配对的电脑，" +
+                    "之后就可以把灯、开关、温控设备和温度传感器链接到户型里。")
             }
         }
     }
@@ -198,7 +198,7 @@ fun HueScreen(model: AppModel, insideEditor: Boolean, open: (Route) -> Unit, bac
             }
             delay(2000)
         }
-        problem = "Nobody pressed the button in time. Try again."
+        problem = "没有及时按下按钮。请再试一次。"
         pairing = null
     }
 
@@ -206,41 +206,41 @@ fun HueScreen(model: AppModel, insideEditor: Boolean, open: (Route) -> Unit, bac
         val name = model.hueName
         val waiting = pairing
         when {
-            name != null -> Section("Bridge") {
+            name != null -> Section("桥接器") {
                 Card { ListRow(R.drawable.lucide_lightbulb, name, model.hueInfo.optString("host"), Palette.hue, status = Palette.green) }
-                if (!insideEditor) PrimaryButton("Link devices to your plan", icon = R.drawable.lucide_link_2) { open(Route.Devices) }
-                SecondaryButton("Disconnect", tint = Palette.red) {
-                    confirm = Confirmation("Disconnect the Hue Bridge?", "Its lamps go back to being simulated, here and on your paired computer.",
-                        "Disconnect") { model.disconnect("hue") }
+                if (!insideEditor) PrimaryButton("把设备链接到户型", icon = R.drawable.lucide_link_2) { open(Route.Devices) }
+                SecondaryButton("断开连接", tint = Palette.red) {
+                    confirm = Confirmation("断开 Hue 桥接器？", "它的灯将恢复为模拟状态（本机和已配对的电脑都一样）。",
+                        "断开连接") { model.disconnect("hue") }
                 }
             }
-            waiting != null -> PressButton(waiting.optString("name", "Hue Bridge"), secondsLeft) { pairing = null }
+            waiting != null -> PressButton(waiting.optString("name", "Hue 桥接器"), secondsLeft) { pairing = null }
             else -> {
-                Section("On this Wi-Fi") {
+                Section("同一 Wi-Fi 下") {
                     Card {
                         when {
-                            scanning -> Busy("Looking for Hue Bridges…")
-                            found.isEmpty() -> Text("No bridge found by itself. Type its address below — the Hue app shows it under " +
-                                "Settings → My Hue System.", Modifier.padding(16.dp), style = Type.body)
+                            scanning -> Busy("正在寻找 Hue 桥接器…")
+                            found.isEmpty() -> Text("没有自动找到桥接器。请在下方输入它的地址——Hue 应用里可在「" +
+                                "设置 → 我的 Hue 系统」查看。", Modifier.padding(16.dp), style = Type.body)
                             else -> found.forEachIndexed { i, bridge ->
                                 if (i > 0) RowDivider()
-                                ListRow(R.drawable.lucide_lightbulb, bridge.optString("name", "Hue Bridge"), bridge.optString("host"), Palette.hue) {
-                                    PillButton("Pair") { start(bridge) }
+                                ListRow(R.drawable.lucide_lightbulb, bridge.optString("name", "Hue 桥接器"), bridge.optString("host"), Palette.hue) {
+                                    PillButton("配对") { start(bridge) }
                                 }
                             }
                         }
                     }
                     problem?.let { Problem(it) }
-                    if (!scanning) TextLink("Look again", R.drawable.lucide_radar) { scope.launch { scan() } }
+                    if (!scanning) TextLink("重新搜索", R.drawable.lucide_radar) { scope.launch { scan() } }
                 }
-                Section("Or by address") {
+                Section("或按地址连接") {
                     Card(padding = 16.dp) {
-                        InputField("Bridge address", host, { host = it }, "e.g. 192.168.1.20", keyboard = KeyboardType.Uri, imeAction = ImeAction.Go,
-                            onSubmit = { if (host.isNotBlank()) start(JSONObject().put("host", host.trim()).put("name", "Hue Bridge")) })
+                        InputField("桥接器地址", host, { host = it }, "例如 192.168.1.20", keyboard = KeyboardType.Uri, imeAction = ImeAction.Go,
+                            onSubmit = { if (host.isNotBlank()) start(JSONObject().put("host", host.trim()).put("name", "Hue 桥接器")) })
                     }
-                    SecondaryButton("Pair", enabled = host.isNotBlank()) { start(JSONObject().put("host", host.trim()).put("name", "Hue Bridge")) }
-                    Footnote("No account needed: the bridge lets one app in when its button is pressed. The key it gives stays on this phone " +
-                        "and your paired computer.")
+                    SecondaryButton("配对", enabled = host.isNotBlank()) { start(JSONObject().put("host", host.trim()).put("name", "Hue 桥接器")) }
+                    Footnote("不需要账号：按下桥接器按钮后，它会放行一个应用。它给出的密钥保存在这台手机上，" +
+                        "以及你已配对的电脑上。")
                 }
             }
         }
@@ -257,9 +257,9 @@ private fun PressButton(name: String, secondsLeft: Int, cancel: () -> Unit) {
             Box(Modifier.size(150.dp).scale(pulse.value).alpha(2 - pulse.value).border(3.dp, Palette.hue.copy(alpha = 0.7f), CircleShape))
             Box(Modifier.size(56.dp).shadow(18.dp, CircleShape, spotColor = Palette.hue).background(Color.White.copy(alpha = 0.9f), CircleShape))
         }
-        Text("Press the round button on the bridge", style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.text,
+        Text("按下桥接器上的圆形按钮", style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.text,
             textAlign = TextAlign.Center))
-        Text("$name · waiting $secondsLeft s", style = TextStyle(fontSize = 15.sp, color = Palette.muted))
-        SecondaryButton("Cancel", onClick = cancel)
+        Text("$name · 还有 $secondsLeft 秒", style = TextStyle(fontSize = 15.sp, color = Palette.muted))
+        SecondaryButton("取消", onClick = cancel)
     }
 }

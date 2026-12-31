@@ -97,7 +97,7 @@ class TuyaService(private val vault: SecretStore, private val client: OkHttpClie
     private suspend fun accessToken(): String {
         token?.let { if (tokenExpiry > System.currentTimeMillis() + 60_000) return it }
         val result = request("GET", "/v1.0/token", sortedMapOf("grant_type" to "1"), authorized = false) as? JSONObject
-        val value = result?.string("access_token") ?: throw TuyaFailure("Tuya did not return an access token")
+        val value = result?.string("access_token") ?: throw TuyaFailure("涂鸦没有返回访问令牌")
         token = value
         tokenExpiry = System.currentTimeMillis() + result.optLong("expire_time", 3600) * 1000
         return value
@@ -107,7 +107,7 @@ class TuyaService(private val vault: SecretStore, private val client: OkHttpClie
                                 authorized: Boolean = true, retry: Boolean = true): Any {
         val c = credentials
         val host = c?.let { HOSTS[it.region] }
-        if (c == null || !isConfigured || host == null) throw TuyaFailure("Tuya credentials are not set")
+        if (c == null || !isConfigured || host == null) throw TuyaFailure("尚未设置涂鸦凭证")
         val queryString = query.toSortedMap().entries.joinToString("&") { "${it.key}=${it.value}" }
         val signedUrl = if (queryString.isEmpty()) path else "$path?$queryString"
 
@@ -123,7 +123,7 @@ class TuyaService(private val vault: SecretStore, private val client: OkHttpClie
             .method(method, body?.let(Http::body))
         if (authorized) builder.header("access_token", accessToken)
 
-        val json = runCatching { JSONObject(client.fetch(builder.build()).text) }.getOrElse { throw TuyaFailure("Unexpected response from Tuya") }
+        val json = runCatching { JSONObject(client.fetch(builder.build()).text) }.getOrElse { throw TuyaFailure("涂鸦返回了意外的响应") }
         if (json.optBoolean("success")) return json.opt("result") ?: JSONObject.NULL
         val code = json.optInt("code")
         // 1010 / 1011: token expired or invalid. Fetch a fresh one once.
@@ -131,7 +131,7 @@ class TuyaService(private val vault: SecretStore, private val client: OkHttpClie
             token = null
             return request(method, path, query, body, authorized = true, retry = false)
         }
-        throw TuyaFailure("${json.string("msg") ?: "Tuya request failed"} (code $code)", code.toString())
+        throw TuyaFailure("${json.string("msg") ?: "涂鸦请求失败"}（错误码 $code）", code.toString())
     }
 
     companion object {

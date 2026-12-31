@@ -59,24 +59,24 @@ fun WelcomeScreen(model: AppModel) {
         ) {
             Icon(painterResource(R.drawable.lucide_house), null, Modifier.size(36.dp), tint = Color(0xFFFFF2DB))
         }
-        Text("Welcome to House Control", Modifier.padding(top = 20.dp),
+        Text("欢迎使用 House Control", Modifier.padding(top = 20.dp),
             style = TextStyle(fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Palette.text, textAlign = TextAlign.Center))
-        Text("Your home as a live 3D model, in your pocket.", Modifier.padding(top = 6.dp),
+        Text("把家装进口袋，实时 3D 呈现。", Modifier.padding(top = 6.dp),
             style = TextStyle(fontSize = 16.sp, color = Palette.muted, textAlign = TextAlign.Center))
         Column(Modifier.padding(vertical = 34.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
-            Feature(R.drawable.lucide_pointer, Palette.warm, "Tap a lamp, drag to dim",
-                "Lights, colours, air conditioners and scenes, right on the floor plan.")
-            Feature(R.drawable.lucide_pencil_ruler, Palette.accent, "Draw it here or on your computer",
-                "Rooms, lamps and ACs, on this phone. Pair a Mac or PC any time: both stay in sync.")
-            Feature(R.drawable.lucide_lightbulb, Palette.green, "Your real devices",
-                (if (BuildConfig.SMART_LIFE) "Smart Life, Home Assistant and Philips Hue." else "Home Assistant and Philips Hue.") +
-                    " Until you connect one, everything is simulated.")
+            Feature(R.drawable.lucide_pointer, Palette.warm, "点灯开关，拖动调光",
+                "灯、颜色、空调和场景，直接在户型图上操作。")
+            Feature(R.drawable.lucide_pencil_ruler, Palette.accent, "在这台手机上画，或在电脑上画",
+                "房间、灯具、空调都能在这台手机上编辑。随时可与 Mac / PC 配对，两端保持同步。")
+            Feature(R.drawable.lucide_lightbulb, Palette.green, "接入真实设备",
+                (if (BuildConfig.SMART_LIFE) "支持 Smart Life、Home Assistant 和 Philips Hue。" else "支持 Home Assistant 和 Philips Hue。") +
+                    " 在连接之前，所有设备都是模拟的。")
         }
-        PrimaryButton("Set up my home", icon = R.drawable.lucide_house) { model.finishWelcome(AppModel.WelcomeChoice.SetUpHere) }
+        PrimaryButton("创建我的家", icon = R.drawable.lucide_house) { model.finishWelcome(AppModel.WelcomeChoice.SetUpHere) }
         Spacer(Modifier.size(10.dp))
-        SecondaryButton("Pair with Mac or PC", icon = R.drawable.lucide_laptop) { model.finishWelcome(AppModel.WelcomeChoice.Pair) }
+        SecondaryButton("与 Mac 或 PC 配对", icon = R.drawable.lucide_laptop) { model.finishWelcome(AppModel.WelcomeChoice.Pair) }
         Spacer(Modifier.size(4.dp))
-        TextLink("Explore the demo home", color = Palette.muted) { model.finishWelcome(AppModel.WelcomeChoice.Demo) }
+        TextLink("先逛逛示例户型", color = Palette.muted) { model.finishWelcome(AppModel.WelcomeChoice.Demo) }
     }
 }
 
@@ -95,23 +95,23 @@ private fun Feature(icon: Int, tint: Color, title: String, detail: String) {
 /** Starts the user's own home on this phone: a name and something to start drawing from. */
 @Composable
 fun NewHomeScreen(model: AppModel, close: () -> Unit) {
-    var name by remember { mutableStateOf("My home") }
+    var name by remember { mutableStateOf("我的家") }
     var template by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<Confirmation?>(null) }
     val templates = listOf(
-        Triple<String?, String, String>(null, "One room", "Draw the rest yourself, or add your devices to it"),
+        Triple<String?, String, String>(null, "单个房间", "其余部分自己画，或者把已有设备加进来"),
         Triple("myhome", "示例户型（中文）", "示例户型 · 8 个房间，含窗帘与中文设备名"),
-        Triple("studio", "Studio layout", "3 rooms with furniture, to adapt"),
-        Triple("home", "Apartment layout", "5 rooms with furniture, to adapt"),
-        Triple("house", "House on two floors", "10 rooms and stairs, to adapt"),
+        Triple("studio", "单间布局", "3 个房间，带家具，可自行调整"),
+        Triple("home", "公寓布局", "5 个房间，带家具，可自行调整"),
+        Triple("house", "两层住宅", "10 个房间和楼梯，可自行调整"),
     )
     fun create() = model.createHome(name.trim(), template)
 
-    Screen("New home", onClose = close, closeLabel = "Cancel") {
-        Section("Name") {
-            Card(padding = 16.dp) { InputField("What do you call it?", name, { name = it }, "My home") }
+    Screen("新建家", onClose = close, closeLabel = "取消") {
+        Section("名称") {
+            Card(padding = 16.dp) { InputField("给它起个名字？", name, { name = it }, "我的家") }
         }
-        Section("Start from") {
+        Section("从以下开始") {
             Card {
                 templates.forEachIndexed { i, (id, title, detail) ->
                     if (i > 0) RowDivider()
@@ -126,14 +126,14 @@ fun NewHomeScreen(model: AppModel, close: () -> Unit) {
                     ) { Check(template == id) }
                 }
             }
-            Footnote("The editor opens next: drag rooms and lamps with a finger, pinch to zoom. Lamps and air conditioners stay simulated " +
-                "until you link them to your real devices.")
+            Footnote("接下来会打开编辑器：用手指拖动房间和灯具，双指缩放。" +
+                "在链接真实设备之前，灯具和空调都是模拟的。")
         }
-        PrimaryButton("Create and edit", icon = R.drawable.lucide_pencil_ruler, enabled = name.isNotBlank()) {
+        PrimaryButton("创建并编辑", icon = R.drawable.lucide_pencil_ruler, enabled = name.isNotBlank()) {
             if (model.hasCustomPlan) {
-                confirm = Confirmation("Replace ${model.customPlanName ?: "your home"}?",
-                    if (model.macName == null) "This phone keeps one home of your own. Export the current one from the editor first if you want to keep it."
-                    else "This phone keeps one home of your own, and ${model.macName} gets the new one too.", "Replace") { create() }
+                confirm = Confirmation("替换「${model.customPlanName ?: "你的家"}」？",
+                    if (model.macName == null) "本机只保留一个自己的家。如果想保留当前的家，请先从编辑器导出。"
+                    else "本机只保留一个自己的家，${model.macName} 也会同步到新的家。", "替换") { create() }
             } else create()
         }
     }
@@ -144,12 +144,12 @@ fun NewHomeScreen(model: AppModel, close: () -> Unit) {
 @Composable
 fun ShortcutsScreen(model: AppModel, back: () -> Unit) {
     val quick = model.quickActions
-    Screen("App shortcuts", onBack = back) {
+    Screen("应用快捷方式", onBack = back) {
         if (quick.options.isEmpty()) {
-            Footnote("Open the home once and its scenes and lamps appear here.")
+            Footnote("打开一次主界面后，场景和灯具就会出现在这里。")
         }
         val active = quick.active.map { it.id }.toSet()
-        for ((title, prefix) in listOf("Scenes" to "scene:", "Lights" to "")) {
+        for ((title, prefix) in listOf("场景" to "scene:", "灯" to "")) {
             val list = quick.options.filter { if (prefix.isEmpty()) !it.id.startsWith("scene:") else it.id.startsWith(prefix) }
             if (list.isEmpty()) continue
             Section(title) {
@@ -161,7 +161,7 @@ fun ShortcutsScreen(model: AppModel, back: () -> Unit) {
                 }
             }
         }
-        Footnote("Up to four. Press and hold the House Control icon on the home screen to use them; drag one out to keep it on the home screen.")
+        Footnote("最多四个。长按主屏幕上的 House Control 图标即可使用；也可以拖一个出来常驻主屏幕。")
     }
 }
 

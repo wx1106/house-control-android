@@ -75,7 +75,7 @@ class HomeAssistantService(
     suspend fun connect(rawUrl: String, rawToken: String) {
         val url = normalize(rawUrl)
         val token = rawToken.trim()
-        if (token.isEmpty()) throw ServiceFailure("Paste a long-lived access token (your profile in Home Assistant → Security).")
+        if (token.isEmpty()) throw ServiceFailure("请粘贴长期访问令牌（在 Home Assistant 的个人资料 → 安全 中创建）。")
         val candidate = Config(url, token)
         val about = request("GET", "/api/config", config = candidate) as? JSONObject ?: JSONObject()
         val connected = candidate.copy(name = about.string("location_name"), version = about.string("version"))
@@ -163,12 +163,12 @@ class HomeAssistantService(
         /** "homeassistant.local:8123" → "http://homeassistant.local:8123". */
         fun normalize(raw: String): String {
             var s = raw.trim()
-            if (s.isEmpty()) throw ServiceFailure("Enter the address of your Home Assistant, for example http://homeassistant.local:8123")
+            if (s.isEmpty()) throw ServiceFailure("请输入 Home Assistant 的地址，例如 http://homeassistant.local:8123")
             if (!s.contains("://")) s = "http://$s"
             while (s.endsWith("/")) s = s.dropLast(1)
             val url = s.toHttpUrlOrNull()
             val scheme = s.substringBefore("://").lowercase()
-            if (url == null || scheme !in listOf("http", "https")) throw ServiceFailure("“$raw” is not a web address")
+            if (url == null || scheme !in listOf("http", "https")) throw ServiceFailure("「$raw」不是有效的网址")
             val explicitPort = Regex("^[a-zA-Z]+://(\\[[^]]+]|[^/:]+):\\d+").containsMatchIn(s)
             if (!explicitPort && scheme == "http" && (url.host.endsWith(".local") || url.host == "homeassistant")) {
                 s += ":8123" // Home Assistant's default port, which people leave out
@@ -185,26 +185,26 @@ class HomeAssistantService(
                     val modes = attributes.optJSONArray("supported_color_modes").strings()
                     ServiceDevice(id, name, DeviceKind.LIGHT).apply {
                         capabilities = lightCapabilities(modes)
-                        detail = "light · " + if (modes.isEmpty()) "on/off" else modes.joinToString(", ")
+                        detail = "灯 · " + if (modes.isEmpty()) "on/off" else modes.joinToString(", ")
                     }
                 }
-                "switch" -> ServiceDevice(id, name, DeviceKind.LIGHT, detail = "switch · on/off")
+                "switch" -> ServiceDevice(id, name, DeviceKind.LIGHT, detail = "开关 · 开/关")
                 "climate" -> ServiceDevice(id, name, DeviceKind.AC).apply {
                     val lo = attributes.double("min_temp")
                     val hi = attributes.double("max_temp")
                     if (lo != null && hi != null) range = maxOf(lo, 10.0) to minOf(hi, 32.0)
-                    detail = "climate · " + attributes.optJSONArray("hvac_modes").strings().joinToString(", ")
+                    detail = "空调 · " + attributes.optJSONArray("hvac_modes").strings().joinToString(", ")
                 }
                 "cover" -> {
                     val features = attributes.optInt("supported_features", 0)
                     ServiceDevice(id, name, DeviceKind.COVER).apply {
                         capabilities = if (features and 4 != 0) listOf("position") else emptyList()
-                        detail = "cover · " + if (features and 4 != 0) "position" else "open/close"
+                        detail = "窗帘 · " + if (features and 4 != 0) "position" else "open/close"
                     }
                 }
                 "sensor" -> {
                     if (!isTemperature(attributes)) return null
-                    ServiceDevice(id, name, DeviceKind.SENSOR, detail = "temperature sensor")
+                    ServiceDevice(id, name, DeviceKind.SENSOR, detail = "温度传感器")
                 }
                 else -> return null
             }
@@ -356,19 +356,19 @@ class HomeAssistantService(
 
     private suspend fun request(method: String, path: String, body: JSONObject? = null, raw: Boolean = false,
                                 config: Config? = null): Any? {
-        val c = config ?: this.config ?: throw ServiceFailure("Connect Home Assistant first")
+        val c = config ?: this.config ?: throw ServiceFailure("请先连接 Home Assistant")
         val builder = Http.request(c.url + path).header("Authorization", "Bearer ${c.token}")
         if (body != null) builder.method(method, Http.body(body.toJsonText())) else builder.method(method, null)
         val answer = try {
             client.fetch(builder.build())
         } catch (e: Exception) {
-            throw ServiceFailure("Home Assistant at ${c.url} did not answer: ${e.readable}")
+            throw ServiceFailure("${c.url} 上的 Home Assistant 没有响应：${e.readable}")
         }
         when (answer.code) {
             in 200..299 -> {}
-            401, 403 -> throw ServiceFailure("Home Assistant refused the token. Create a new long-lived access token and connect again.")
-            404 -> throw ServiceFailure("Home Assistant does not know $path. Is the API enabled?")
-            else -> throw ServiceFailure("Home Assistant answered ${answer.code} ${answer.text.take(200)}")
+            401, 403 -> throw ServiceFailure("Home Assistant 拒绝了这个令牌，请重新创建长期访问令牌后再连接。")
+            404 -> throw ServiceFailure("Home Assistant 不认识路径 $path，API 是否已启用？")
+            else -> throw ServiceFailure("Home Assistant 返回了 ${answer.code} ${answer.text.take(200)}")
         }
         if (raw) return answer.text
         val text = answer.text.trim()

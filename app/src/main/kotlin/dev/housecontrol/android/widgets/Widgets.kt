@@ -109,9 +109,9 @@ fun lampIcon(type: String) = when (type) {
 fun statusLine(snapshot: HomeSnapshot): String {
     val on = snapshot.lightsOn
     val lights = when (on) {
-        0 -> "All lights off"
-        1 -> "1 light on"
-        else -> "$on lights on"
+        0 -> "灯全部关闭"
+        1 -> "1 盏灯亮着"
+        else -> "$on 盏灯亮着"
     }
     val ac = snapshot.acsOn.firstOrNull()?.let { " · ${it.optDouble("target").roundToInt()}°" } ?: ""
     return lights + ac
@@ -124,7 +124,7 @@ private fun Empty() {
         GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_background)).padding(16.dp).clickable(openApp(context)),
         contentAlignment = Alignment.Center,
     ) {
-        Text("Open House Control once to show your home here.", style = TextStyle(color = muted, fontSize = 13.sp))
+        Text("打开一次 House Control，这里就会显示你的家。", style = TextStyle(color = muted, fontSize = 13.sp))
     }
 }
 
@@ -173,7 +173,7 @@ class HomeWidget : GlanceAppWidget() {
                     modifier = GlanceModifier.defaultWeight())
                 Text(statusLine(snapshot), maxLines = 1, style = TextStyle(color = muted, fontSize = 12.sp))
             }
-            Image(ImageProvider(bitmap), "Floor plan of ${snapshot.name}",
+            Image(ImageProvider(bitmap), "${snapshot.name} 的户型图",
                 GlanceModifier.fillMaxWidth().defaultWeight().padding(vertical = 4.dp).clickable(openApp(context)))
             if (sceneRow && snapshot.scenes.isNotEmpty()) {
                 val fit = max(1, ((size.width.value - 24) / 96).toInt())
@@ -248,7 +248,7 @@ class LightsWidget : GlanceAppWidget() {
         Column(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_background)).padding(10.dp)) {
             Row(GlanceModifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
-                    Text("Lights", style = TextStyle(color = text, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                    Text("灯光", style = TextStyle(color = text, fontSize = 14.sp, fontWeight = FontWeight.Bold))
                     Text(statusLine(snapshot), maxLines = 1, style = TextStyle(color = muted, fontSize = 12.sp))
                 }
                 Row(
@@ -258,7 +258,7 @@ class LightsWidget : GlanceAppWidget() {
                 ) {
                     Image(ImageProvider(R.drawable.lucide_power), null, GlanceModifier.size(14.dp), colorFilter = ColorFilter.tint(if (anyOn) warm else text))
                     Spacer(GlanceModifier.width(6.dp))
-                    Text(if (anyOn) "All off" else "All on", style = TextStyle(color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium))
+                    Text(if (anyOn) "全部关闭" else "全部开启", style = TextStyle(color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium))
                 }
             }
             // As many lamps as fit; a plain column redraws reliably, unlike a collection.
@@ -279,8 +279,8 @@ class LightsWidget : GlanceAppWidget() {
                             Text(light.optString("name"), maxLines = 1, style = TextStyle(color = text, fontSize = 13.sp, fontWeight = FontWeight.Medium))
                             Text(rooms[light.optString("room")] ?: "", maxLines = 1, style = TextStyle(color = muted, fontSize = 11.sp))
                         }
-                        Text(if (!on) "Off" else if ("brightness" in light.optJSONArray("capabilities").toString())
-                            "${(light.optDouble("brightness", 1.0) * 100).roundToInt()}%" else "On",
+                        Text(if (!on) "关" else if ("brightness" in light.optJSONArray("capabilities").toString())
+                            "${(light.optDouble("brightness", 1.0) * 100).roundToInt()}%" else "开",
                             style = TextStyle(color = if (on) warm else muted, fontSize = 12.sp))
                     }
                     Spacer(GlanceModifier.height(5.dp))

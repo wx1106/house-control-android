@@ -51,16 +51,16 @@ class SmartLifePlatform(smartLifeVault: SecretStore, tuyaVault: SecretStore) {
             val offScene = pair?.string("off")
             val on = patch.opt("on") as? Boolean
             if (home.isNullOrEmpty() || onScene.isNullOrEmpty() || offScene.isNullOrEmpty() || onScene == offScene || on == null) {
-                throw CommandRejection("Link separate Smart Life ON and OFF commands for this IR light", patch.keys().asSequence().toList())
+                throw CommandRejection("请为这盏红外灯分别绑定 Smart Life 的开、关指令", patch.keys().asSequence().toList())
             }
             val extra = patch.keys().asSequence().filter { it != "on" }.toList()
-            if (extra.isNotEmpty()) throw CommandRejection("This IR light supports on/off only", extra)
-            if (!smartLife.isConfigured) throw CommandRejection("Connect Smart Life to use this IR switch", listOf("on"))
+            if (extra.isNotEmpty()) throw CommandRejection("这盏红外灯只支持开/关", extra)
+            if (!smartLife.isConfigured) throw CommandRejection("请先连接 Smart Life 才能使用这个红外开关", listOf("on"))
             try {
                 smartLife.triggerScene(home, if (on) onScene else offScene)
-                log.write("$appId IR ${if (on) "on" else "off"} via Smart Life → ok")
+                log.write("$appId IR ${if (on) "开" else "关"} via Smart Life → 成功")
             } catch (error: Exception) {
-                log.write("$appId IR ${if (on) "on" else "off"} via Smart Life → ${error.message}")
+                log.write("$appId IR ${if (on) "开" else "关"} via Smart Life → ${error.message}")
                 throw error
             }
             return
@@ -72,7 +72,7 @@ class SmartLifePlatform(smartLifeVault: SecretStore, tuyaVault: SecretStore) {
             if (commands.isNotEmpty()) {
                 try {
                     cloud.send(commands, deviceId)
-                    log.write("$appId ${EventLog.describe(commands)} → ok")
+                    log.write("$appId ${EventLog.describe(commands)} → 成功")
                 } catch (error: Exception) {
                     log.write("$appId ${EventLog.describe(commands)} → ${error.message}")
                     throw error
@@ -128,7 +128,7 @@ class SmartLifePlatform(smartLifeVault: SecretStore, tuyaVault: SecretStore) {
 
     /** The account's devices as Tuya reports them (with their data point codes). */
     suspend fun listDevices(): List<JSONObject> {
-        val cloud = active ?: throw TuyaFailure("Connect Smart Life first")
+        val cloud = active ?: throw TuyaFailure("请先连接 Smart Life")
         return cloud.listDevices()
     }
 

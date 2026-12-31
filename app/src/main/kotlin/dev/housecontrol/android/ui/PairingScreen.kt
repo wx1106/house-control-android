@@ -42,7 +42,7 @@ fun PairingScreen(model: AppModel, back: () -> Unit) {
     fun take(link: String?) {
         val pairing = link?.let(SyncPairing::parse)
         if (pairing == null) {
-            problem = "That is not a House Control pairing code."
+            problem = "这不是 House Control 的配对码。"
             model.web.haptic("error")
             return
         }
@@ -51,37 +51,37 @@ fun PairingScreen(model: AppModel, back: () -> Unit) {
     }
     val scan = rememberLauncherForActivityResult(ScanContract()) { result -> result.contents?.let(::take) }
 
-    Screen("Pair with Mac or PC", onBack = back) {
+    Screen("与 Mac 或 PC 配对", onBack = back) {
         val name = model.macName
         if (name != null) {
             Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Icon(painterResource(R.drawable.lucide_circle_check), null, Modifier.size(72.dp), tint = Palette.green)
-                Text("Paired with $name", style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Palette.text, textAlign = TextAlign.Center))
-                Text("Whenever both are on the same Wi-Fi and the app is open, a plan saved on one reaches the other a moment later.",
+                Text("已与 $name 配对", style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Palette.text, textAlign = TextAlign.Center))
+                Text("两台设备在同一 Wi-Fi 且应用打开时，任一端保存的户型会很快同步到另一端。",
                     Modifier.padding(horizontal = 16.dp), style = TextStyle(fontSize = 15.sp, color = Palette.muted, textAlign = TextAlign.Center))
-                PrimaryButton("Done", onClick = back)
+                PrimaryButton("完成", onClick = back)
             }
         } else {
             Card(padding = 16.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("On the computer", style = Type.title)
-                    Numbered(1, "Click the house with the right mouse button — in the menu bar on a Mac, in the taskbar's tray on a PC — and choose **Pair Phone…** (**Pair iPhone…** in older versions). A code appears.")
-                    Numbered(2, "The first time, macOS or Windows asks whether House Control may use your local network: allow it.")
-                    Numbered(3, "Scan the code with this phone.")
+                    Text("在电脑上", style = Type.title)
+                    Numbered(1, "用鼠标右键点击小房子图标——Mac 在菜单栏，PC 在任务栏托盘——选择 **配对手机…**（旧版本为 **配对 iPhone…**），会出现一个二维码。")
+                    Numbered(2, "首次使用时，macOS 或 Windows 会询问是否允许 House Control 使用本地网络：请选择允许。")
+                    Numbered(3, "用这台手机扫描二维码。")
                 }
             }
-            PrimaryButton("Scan the code", icon = R.drawable.lucide_scan_qr_code) {
-                scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Point at the code on the computer")
+            PrimaryButton("扫描二维码", icon = R.drawable.lucide_scan_qr_code) {
+                scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("对准电脑上的二维码")
                     .setBeepEnabled(false).setOrientationLocked(false))
             }
-            SecondaryButton("Paste pairing link", icon = R.drawable.lucide_clipboard_paste) {
+            SecondaryButton("粘贴配对链接", icon = R.drawable.lucide_clipboard_paste) {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 take(clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString())
             }
             problem?.let { Problem(it) }
-            Footnote("Or press Copy Pairing Link on the computer, send it to this phone and paste it here. Nothing goes through a server: " +
-                "the two talk over your Wi-Fi with a key only the code carries.")
+            Footnote("也可以在电脑上点「复制配对链接」，发送到这台手机后粘贴到这里。全程不经过服务器：" +
+                "两台设备只在你的 Wi-Fi 内通信，密钥只包含在配对码里。")
         }
     }
 }

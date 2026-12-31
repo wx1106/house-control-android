@@ -92,20 +92,20 @@ fun Root(model: AppModel) {
         AlertDialog(
             onDismissRequest = { model.planChoice = null },
             containerColor = Palette.raised,
-            title = { Text("Which home do you keep?", color = Palette.text) },
+            title = { Text("保留哪一个家？", color = Palette.text) },
             text = {
                 Text(
                     if (choice.macPlanName == choice.phonePlanName)
-                        "“${choice.phonePlanName}” was changed both here and on ${choice.macName} since they last synced. The one you keep replaces the other on both."
-                    else "This phone has “${choice.phonePlanName}”, ${choice.macName} has “${choice.macPlanName}”. The one you keep replaces the other on both.",
+                        "「${choice.phonePlanName}」在本机和 ${choice.macName} 上都改过（自上次同步后）。保留的那一份会在两端替换另一份。"
+                    else "本机是「${choice.phonePlanName}」，${choice.macName} 是「${choice.macPlanName}」。保留的那一份会在两端替换另一份。",
                     color = Palette.muted,
                 )
             },
-            confirmButton = { TextButton({ model.resolvePlanChoice(keepPhone = true) }) { Text("Keep this phone’s", color = Palette.accent) } },
+            confirmButton = { TextButton({ model.resolvePlanChoice(keepPhone = true) }) { Text("保留本机的", color = Palette.accent) } },
             dismissButton = {
                 Row {
-                    TextButton({ model.planChoice = null }) { Text("Later", color = Palette.muted) }
-                    TextButton({ model.resolvePlanChoice(keepPhone = false) }) { Text("Keep ${choice.macName}’s", color = Palette.accent) }
+                    TextButton({ model.planChoice = null }) { Text("稍后", color = Palette.muted) }
+                    TextButton({ model.resolvePlanChoice(keepPhone = false) }) { Text("保留 ${choice.macName} 的", color = Palette.accent) }
                 }
             },
         )

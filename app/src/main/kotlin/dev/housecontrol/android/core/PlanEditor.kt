@@ -69,7 +69,7 @@ class PlanEditor(plan: JSONObject) {
             val out = HashMap<DeviceRef, String>()
             for (item in items) {
                 item.link?.let { out[it] = item.name }
-                item.sensor?.let { out[it] = "${item.name} · room" }
+                item.sensor?.let { out[it] = "${item.name} · 房间" }
             }
             return out
         }
@@ -267,14 +267,14 @@ class PlanEditor(plan: JSONObject) {
             "wallHeight" to 2.6,
             "interiorWallHeight" to 1.25,
             "camera" to jsonOf("azimuth" to 34, "elevation" to 47),
-            "rooms" to listOf(jsonOf("id" to "living", "name" to "Living room", "rect" to listOf(0.0, 0.0, 5.0, 4.0), "floor" to "oak")),
+            "rooms" to listOf(jsonOf("id" to "living", "name" to "客厅", "rect" to listOf(0.0, 0.0, 5.0, 4.0), "floor" to "oak")),
             "openings" to JSONArray(),
             "furniture" to JSONArray(),
             "lights" to JSONArray(),
             "acs" to JSONArray(),
             "scenes" to listOf(
-                jsonOf("id" to "bright", "name" to "Bright", "icon" to "sun", "lights" to jsonOf("*" to jsonOf("on" to true, "brightness" to 1))),
-                jsonOf("id" to "off", "name" to "All off", "icon" to "moon", "lights" to jsonOf("*" to jsonOf("on" to false)),
+                jsonOf("id" to "bright", "name" to "明亮", "icon" to "sun", "lights" to jsonOf("*" to jsonOf("on" to true, "brightness" to 1))),
+                jsonOf("id" to "off", "name" to "全关", "icon" to "moon", "lights" to jsonOf("*" to jsonOf("on" to false)),
                     "acs" to jsonOf("*" to jsonOf("on" to false))),
             ),
         )

@@ -67,8 +67,8 @@ class InfraredRemote {
                     for (other in TuyaMapper.infraredKeys(rest)) runCatching { press(other, deviceId, send) }
                     continue
                 }
-                val reason = if (tuyaCode(error) == "2008") "this remote has no infrared code for that setting (Tuya code 2008)"
-                else error.message ?: "Smart Life request failed"
+                val reason = if (tuyaCode(error) == "2008") "这个遥控器没有该设置对应的红外码（涂鸦错误码 2008）"
+                else error.message ?: "Smart Life 请求失败"
                 throw Rejection(reason, pending)
             }
         }

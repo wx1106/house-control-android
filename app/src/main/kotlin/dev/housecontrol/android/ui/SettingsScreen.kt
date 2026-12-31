@@ -45,7 +45,7 @@ object About {
 @Composable
 fun SettingsScreen(model: AppModel, open: (Route) -> Unit, close: () -> Unit) {
     var confirm by remember { mutableStateOf<Confirmation?>(null) }
-    Screen("Settings", onClose = close) {
+    Screen("设置", onClose = close) {
         HomeSection(model, open)
         EarlierSection(model) { confirm = it }
         ShortcutsSection(model, open)
@@ -70,45 +70,45 @@ fun ConfirmDialog(confirmation: Confirmation, dismiss: () -> Unit) {
         confirmButton = {
             TextButton({ dismiss(); confirmation.run() }) { Text(confirmation.action, color = Palette.red) }
         },
-        dismissButton = { TextButton(dismiss) { Text("Cancel", color = Palette.accent) } },
+        dismissButton = { TextButton(dismiss) { Text("取消", color = Palette.accent) } },
     )
 }
 
 @Composable
 private fun HomeSection(model: AppModel, open: (Route) -> Unit) {
-    Section("Home") {
+    Section("家庭") {
         Card {
             if (model.hasCustomPlan) {
                 val devices = when (model.linkedDevices) {
-                    0 -> "No real devices linked"
-                    1 -> "1 real device linked"
-                    else -> "${model.linkedDevices} real devices linked"
+                    0 -> "未链接真实设备"
+                    1 -> "已链接 1 台真实设备"
+                    else -> "已链接 ${model.linkedDevices} 台真实设备"
                 }
-                PlanRow(model, "custom", model.customPlanName ?: "My home", if (model.activePlan == "custom") devices else "Your home",
+                PlanRow(model, "custom", model.customPlanName ?: "我的家", if (model.activePlan == "custom") devices else "你的家",
                     R.drawable.lucide_house, Palette.warm)
                 RowDivider()
             }
             PlanRow(model, "myhome", "示例户型", "中文示例 · 8 个房间，含窗帘", R.drawable.lucide_house, Palette.accent)
             RowDivider()
-            PlanRow(model, "home", "Apartment", "Demo · 5 rooms, simulated devices", R.drawable.lucide_building_2, Palette.accent)
+            PlanRow(model, "home", "公寓", "示例 · 5 个房间，模拟设备", R.drawable.lucide_building_2, Palette.accent)
             RowDivider()
-            PlanRow(model, "studio", "Studio", "Demo · 3 rooms, simulated devices", R.drawable.lucide_layout_grid, Palette.accent)
+            PlanRow(model, "studio", "单间", "示例 · 3 个房间，模拟设备", R.drawable.lucide_layout_grid, Palette.accent)
             RowDivider()
-            PlanRow(model, "house", "House", "Demo · 2 floors, 10 rooms, simulated devices", R.drawable.lucide_house, Palette.accent)
+            PlanRow(model, "house", "住宅", "示例 · 2 层，10 个房间，模拟设备", R.drawable.lucide_house, Palette.accent)
         }
         Card {
-            LinkRow(R.drawable.lucide_pencil_ruler, "Edit floor plan", "Rooms, lamps, air conditioners, furniture") { model.openEditor() }
+            LinkRow(R.drawable.lucide_pencil_ruler, "编辑户型", "房间、灯具、空调、家具") { model.openEditor() }
             RowDivider()
-            LinkRow(R.drawable.lucide_link_2, "Devices",
-                if (model.linkedDevices == 0) "Link the plan to your real devices" else "${model.linkedDevices} linked to real devices",
+            LinkRow(R.drawable.lucide_link_2, "设备",
+                if (model.linkedDevices == 0) "把户型里的设备接到真实设备" else "已链接 ${model.linkedDevices} 台真实设备",
                 Palette.green) { open(Route.Devices) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryButton("New home", Modifier.weight(1f), R.drawable.lucide_plus) { model.showNewHome = true }
-            SecondaryButton("Import file", Modifier.weight(1f), R.drawable.lucide_download) { model.requestImport() }
+            SecondaryButton("新建家", Modifier.weight(1f), R.drawable.lucide_plus) { model.showNewHome = true }
+            SecondaryButton("导入文件", Modifier.weight(1f), R.drawable.lucide_download) { model.requestImport() }
         }
         if (!model.hasCustomPlan) {
-            Footnote("Make your own home here, or pair with House Control on a Mac or PC and the one drawn there arrives by itself.")
+            Footnote("在这里创建自己的家，或与 Mac / PC 上的 House Control 配对，那边画好的户型会自动同步过来。")
         }
     }
 }
@@ -119,21 +119,21 @@ private fun EarlierSection(model: AppModel, confirm: (Confirmation) -> Unit) {
     val earlier = remember(model.activePlan, model.customPlanName) { model.earlierHomes() }
     if (earlier.isEmpty()) return
     val format = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) }
-    Section("Earlier homes") {
+    Section("历史户型备份") {
         Card {
             earlier.take(8).forEachIndexed { i, home ->
                 if (i > 0) RowDivider()
-                val rooms = if (home.rooms == 1) "1 room" else "${home.rooms} rooms"
-                val devices = if (home.devices == 1) "1 device" else "${home.devices} devices"
-                ListRow(R.drawable.lucide_refresh_ccw, home.name, "${format.format(java.util.Date(home.date))} · $rooms, $devices",
+                val rooms = if (home.rooms == 1) "1 个房间" else "${home.rooms} 个房间"
+                val devices = if (home.devices == 1) "1 台设备" else "${home.devices} 台设备"
+                ListRow(R.drawable.lucide_refresh_ccw, home.name, "${format.format(java.util.Date(home.date))} · $rooms，$devices",
                     Palette.accent, onClick = {
-                        confirm(Confirmation("Bring back ${home.name}?",
-                            "It becomes the home on this phone and on the paired Mac. The home there now is kept here too.",
-                            "Bring back") { model.restoreEarlier(home) })
+                        confirm(Confirmation("恢复「${home.name}」？",
+                            "它将成为本机和已配对 Mac 上的家；当前的家也会在这里保留一份。",
+                            "恢复") { model.restoreEarlier(home) })
                     })
             }
         }
-        Footnote("Before a file, the editor or a paired Mac replaces the home, the one there is kept here.")
+        Footnote("当文件、编辑器或已配对的 Mac 替换当前家之前，原来的家会在这里保留一份。")
     }
 }
 
@@ -144,19 +144,19 @@ private fun PlanRow(model: AppModel, id: String, name: String, detail: String, i
 
 @Composable
 private fun ShortcutsSection(model: AppModel, open: (Route) -> Unit) {
-    Section("Shortcuts") {
+    Section("快捷方式") {
         Card {
-            val names = model.quickActions.active.joinToString(" · ") { it.title }.ifEmpty { "None" }
-            LinkRow(R.drawable.lucide_pointer, "App shortcuts", names, Palette.warm) { open(Route.Shortcuts) }
+            val names = model.quickActions.active.joinToString(" · ") { it.title }.ifEmpty { "无" }
+            LinkRow(R.drawable.lucide_pointer, "应用快捷方式", names, Palette.warm) { open(Route.Shortcuts) }
         }
-        Footnote("Press and hold the app icon for these. Widgets — your home from above, scenes, lights — and the All lights tile " +
-            "are added from the home screen and Quick Settings.")
+        Footnote("长按应用图标即可使用这些快捷方式。桌面小组件（户型俯视图、场景、灯光）和「全部灯光」磁贴，" +
+            "可在主屏幕和快捷设置中添加。")
     }
 }
 
 @Composable
 private fun MacSection(model: AppModel, open: (Route) -> Unit, confirm: (Confirmation) -> Unit) {
-    Section("Mac or PC") {
+    Section("Mac 或 PC") {
         val name = model.macName
         if (name != null) {
             val status = model.syncStatus
@@ -168,27 +168,27 @@ private fun MacSection(model: AppModel, open: (Route) -> Unit, confirm: (Confirm
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("Sync now", Modifier.weight(1f), R.drawable.lucide_refresh_cw) { model.syncNow() }
-                SecondaryButton("Unpair", Modifier.width(120.dp), tint = Palette.red) {
-                    confirm(Confirmation("Unpair from $name?", "The floor plan stays on this phone but no longer follows the computer.", "Unpair") {
+                SecondaryButton("立即同步", Modifier.weight(1f), R.drawable.lucide_refresh_cw) { model.syncNow() }
+                SecondaryButton("取消配对", Modifier.width(120.dp), tint = Palette.red) {
+                    confirm(Confirmation("与 $name 取消配对？", "户型仍保留在本机，但不再与电脑同步。", "取消配对") {
                         model.unpair()
                     })
                 }
             }
-            Footnote("Changes saved on either one reach the other while both are on the same Wi-Fi: the floor plan, device links, Home Assistant and Hue.")
+            Footnote("两台设备在同一 Wi-Fi 下时，任一端保存的改动（户型、设备链接、Home Assistant 和 Hue）都会同步到另一端。")
         } else {
             Card(padding = 16.dp) {
                 Row(verticalAlignment = Alignment.Top) {
                     IconBadge(R.drawable.lucide_laptop, Palette.accent)
                     Spacer(Modifier.width(14.dp))
                     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Optional: a Mac or PC", style = Type.title)
-                        Text("Pair with House Control on a Mac or PC and your home — rooms, lamps, device links, connections — stays the same on both, " +
-                            "whichever one you edit.", style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp))
+                        Text("可选：连接 Mac 或 PC", style = Type.title)
+                        Text("与 Mac 或 PC 上的 House Control 配对后，房间、灯具、设备链接和平台连接在两台设备上保持一致，" +
+                            "改哪一边都一样。", style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp))
                     }
                 }
             }
-            PrimaryButton("Pair with Mac or PC", icon = R.drawable.lucide_scan_qr_code) { open(Route.Pairing) }
+            PrimaryButton("与 Mac 或 PC 配对", icon = R.drawable.lucide_scan_qr_code) { open(Route.Pairing) }
         }
     }
 }
@@ -200,11 +200,11 @@ private fun syncColor(status: SyncClient.Status) = when (status) {
 }
 
 private fun syncText(model: AppModel): String = when (model.syncStatus) {
-    SyncClient.Status.Connected -> "Connected · up to date"
-    SyncClient.Status.Connecting -> "Connecting…"
-    is SyncClient.Status.Failed -> "Not syncing"
-    else -> model.lastSync?.let { "Last synced " + DateUtils.getRelativeTimeSpanString(it).toString().lowercase() }
-        ?: "Looking for it on this Wi-Fi…"
+    SyncClient.Status.Connected -> "已连接 · 已是最新"
+    SyncClient.Status.Connecting -> "正在连接…"
+    is SyncClient.Status.Failed -> "未同步"
+    else -> model.lastSync?.let { "上次同步：" + DateUtils.getRelativeTimeSpanString(it).toString().lowercase() }
+        ?: "正在此 Wi-Fi 中查找…"
 }
 
 @Composable
@@ -212,15 +212,15 @@ private fun SmartLifeSection(model: AppModel, open: (Route) -> Unit, confirm: (C
     Section("Smart Life") {
         if (model.smartLifeConnected) {
             Card {
-                ListRow(R.drawable.lucide_shield_check, model.smartLifeAccount.ifEmpty { "Signed in" },
+                ListRow(R.drawable.lucide_shield_check, model.smartLifeAccount.ifEmpty { "已登录" },
                     when (model.linkedDevices) {
-                        0 -> "No devices linked in this floor plan"
-                        1 -> "Controlling 1 device"
-                        else -> "Controlling ${model.linkedDevices} devices"
+                        0 -> "此户型中未链接设备"
+                        1 -> "正在控制 1 台设备"
+                        else -> "正在控制 ${model.linkedDevices} 台设备"
                     }, Palette.green)
             }
-            SecondaryButton("Sign out", tint = Palette.red) {
-                confirm(Confirmation("Sign out of Smart Life?", "Lights and air conditioners go back to being simulated on this phone.", "Sign out") {
+            SecondaryButton("退出登录", tint = Palette.red) {
+                confirm(Confirmation("退出 Smart Life 登录？", "灯和空调将恢复为本机上的模拟设备。", "退出登录") {
                     model.signOut()
                 })
             }
@@ -230,29 +230,29 @@ private fun SmartLifeSection(model: AppModel, open: (Route) -> Unit, confirm: (C
                     IconBadge(R.drawable.lucide_plug, Palette.smartLife)
                     Spacer(Modifier.width(14.dp))
                     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Not signed in", style = Type.title)
-                        Text("Sign in with your Smart Life or Tuya Smart account and the lamps and air conditioners linked to it in your " +
-                            "floor plan become the real ones.", style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp))
+                        Text("未登录", style = Type.title)
+                        Text("使用 Smart Life 或涂鸦智能账号登录后，户型里链接的灯和空调" +
+                            "就会变成真实设备。", style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp))
                     }
                 }
             }
-            SecondaryButton("Connect Smart Life", icon = R.drawable.lucide_link_2) { open(Route.SmartLife) }
+            SecondaryButton("连接 Smart Life", icon = R.drawable.lucide_link_2) { open(Route.SmartLife) }
         }
     }
 }
 
 @Composable
 private fun ConnectionsSection(model: AppModel, open: (Route) -> Unit) {
-    Section("More connections") {
+    Section("更多连接") {
         Card {
-            LinkRow(R.drawable.lucide_house_wifi, "Home Assistant", model.homeAssistantName ?: "Connect your server", Palette.homeAssistant,
+            LinkRow(R.drawable.lucide_house_wifi, "Home Assistant", model.homeAssistantName ?: "连接你的服务器", Palette.homeAssistant,
                 status = if (model.homeAssistantName != null) Palette.green else null) { open(Route.HomeAssistant) }
             RowDivider()
-            LinkRow(R.drawable.lucide_lightbulb, "Philips Hue", model.hueName ?: "Pair your Hue Bridge", Palette.hue,
+            LinkRow(R.drawable.lucide_lightbulb, "Philips Hue", model.hueName ?: "配对 Hue 桥接器", Palette.hue,
                 status = if (model.hueName != null) Palette.green else null) { open(Route.Hue) }
         }
-        Footnote("Home Assistant and Hue set up here or on your paired computer work on both, shared over your encrypted link. " +
-            "Apple Home exists only on Apple devices: add HomeKit or Matter accessories to Home Assistant to switch them here.")
+        Footnote("在这里或已配对电脑上设置的 Home Assistant 和 Hue，会通过加密连接共享，在两端都能用。" +
+            "Apple Home 只存在于苹果设备：想在这里控制 HomeKit 或 Matter 配件，请把它们接入 Home Assistant。")
     }
 }
 
@@ -260,33 +260,33 @@ private fun ConnectionsSection(model: AppModel, open: (Route) -> Unit) {
 private fun AboutSection() {
     val context = LocalContext.current
     fun browse(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-    Section("About") {
+    Section("关于") {
         Card {
-            InfoRow("Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            InfoRow("版本", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             RowDivider()
-            InfoRow("Privacy", "No account, no analytics")
+            InfoRow("隐私", "无账号、无统计分析")
         }
-        Footnote("House Control talks to your own devices: " + (if (BuildConfig.SMART_LIFE) "Tuya's servers for Smart Life, " else "") + "your Home Assistant, your Hue Bridge and " +
-            "your paired computer. Nothing else leaves this phone.")
+        Footnote("House Control 只与你自己的设备通信：" + (if (BuildConfig.SMART_LIFE) "Smart Life 的涂鸦服务器、" else "") + "你的 Home Assistant、Hue 桥接器，以及" +
+            "已配对的电脑。除此之外不会向本机外发送任何数据。")
         Card {
-            LinkRow(R.drawable.lucide_globe, "Website", "Features, help and the Mac app", external = true) { browse(About.WEBSITE) }
+            LinkRow(R.drawable.lucide_globe, "官网", "功能介绍、帮助与 Mac 应用", external = true) { browse(About.WEBSITE) }
             RowDivider()
-            LinkRow(R.drawable.lucide_shield_check, "Privacy Policy", "Nothing is collected", Palette.green, external = true) { browse(About.PRIVACY) }
+            LinkRow(R.drawable.lucide_shield_check, "隐私政策", "不收集任何数据", Palette.green, external = true) { browse(About.PRIVACY) }
             RowDivider()
-            LinkRow(R.drawable.lucide_circle_question_mark, "Support", "Questions and problems", Palette.warm, external = true) { browse(About.SUPPORT) }
+            LinkRow(R.drawable.lucide_circle_question_mark, "支持", "问题与反馈", Palette.warm, external = true) { browse(About.SUPPORT) }
         }
     }
-    Section("Developer") {
+    Section("开发者") {
         Card {
-            LinkRow(R.drawable.lucide_at_sign, "${About.DEVELOPER} on X", "@0xProbabillity", Palette.text, external = true) { browse(About.X) }
+            LinkRow(R.drawable.lucide_at_sign, "${About.DEVELOPER} 的 X", "@0xProbabillity", Palette.text, external = true) { browse(About.X) }
             // The Play edition leaves out GitHub: its pages carry donation addresses and APK downloads.
             if (!BuildConfig.PLAY_STORE) {
             RowDivider()
-            LinkRow(R.drawable.lucide_code_xml, "${About.DEVELOPER} on GitHub", "github.com/0xProbabillity", Palette.text, external = true) {
+            LinkRow(R.drawable.lucide_code_xml, "${About.DEVELOPER} 的 GitHub", "github.com/0xProbabillity", Palette.text, external = true) {
                 browse(About.GITHUB)
             }
             RowDivider()
-            LinkRow(R.drawable.lucide_package, "Source code", "House Control is open source", Palette.text, external = true) { browse(About.SOURCE) }
+            LinkRow(R.drawable.lucide_package, "源代码", "House Control 是开源项目", Palette.text, external = true) { browse(About.SOURCE) }
             }
         }
     }

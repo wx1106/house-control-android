@@ -116,7 +116,7 @@ class SmartLifeService(private val vault: SecretStore, private val client: OkHtt
     /** Asks Tuya for a login ticket; the returned string is what the QR code must contain. */
     suspend fun beginLogin(userCode: String): Pair<String, String> {
         val code = userCode.trim()
-        if (code.isEmpty()) throw TuyaFailure("Enter the User Code from the Smart Life app first.")
+        if (code.isEmpty()) throw TuyaFailure("请先输入 Smart Life App 里的用户代码。")
         val url = "$LOGIN_HOST/v1.0/m/life/home-assistant/qrcode/tokens?clientid=$CLIENT_ID&usercode=${Transport.encode(code)}&schema=$SCHEMA"
         val json = json(Http.request(url).post(Http.body("")).build())
         val token = json.optJSONObject("result")?.string("qrcode")
@@ -193,7 +193,7 @@ class SmartLifeService(private val vault: SecretStore, private val client: OkHtt
      */
     suspend fun triggerScene(homeId: String, sceneId: String) {
         val result = request("POST", "/v1.0/m/scene/ha/trigger", body = jsonOf("homeId" to homeId, "sceneId" to sceneId))
-        if (result != true) throw TuyaFailure("Smart Life did not run the linked IR command")
+        if (result != true) throw TuyaFailure("Smart Life 没有执行已绑定的红外指令")
     }
 
     override suspend fun prepare(deviceId: String) {
@@ -249,7 +249,7 @@ class SmartLifeService(private val vault: SecretStore, private val client: OkHtt
                                 body: JSONObject = JSONObject(), refresh: Boolean = true): Any {
         reloadSession()
         if (refresh) refreshIfNeeded()
-        val s = session ?: throw TuyaFailure("Not signed in to Smart Life")
+        val s = session ?: throw TuyaFailure("尚未登录 Smart Life")
 
         val rid = UUID.randomUUID().toString().lowercase()
         val hashKey = Transport.md5Hex(rid + s.refreshToken)
@@ -280,7 +280,7 @@ class SmartLifeService(private val vault: SecretStore, private val client: OkHtt
 
     private suspend fun json(request: okhttp3.Request): JSONObject {
         val answer = client.fetch(request)
-        return runCatching { JSONObject(answer.text) }.getOrElse { throw TuyaFailure("Unexpected response from Tuya") }
+        return runCatching { JSONObject(answer.text) }.getOrElse { throw TuyaFailure("涂鸦返回了意外的响应") }
     }
 
     companion object {
@@ -331,7 +331,7 @@ class SmartLifeService(private val vault: SecretStore, private val client: OkHtt
 
         fun decrypt(text: String, secret: String): String {
             val data = runCatching { Base64.getDecoder().decode(text) }.getOrNull()
-            if (data == null || data.size <= 28) throw TuyaFailure("Could not decode the response from Smart Life")
+            if (data == null || data.size <= 28) throw TuyaFailure("无法解析 Smart Life 返回的数据")
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(secret.toByteArray(), "AES"), GCMParameterSpec(128, data, 0, 12))
             return String(cipher.doFinal(data, 12, data.size - 12), Charsets.UTF_8)
