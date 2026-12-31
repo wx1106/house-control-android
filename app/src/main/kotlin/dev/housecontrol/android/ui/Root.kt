@@ -165,6 +165,7 @@ private fun RouteScreen(model: AppModel, route: Route, insideEditor: Boolean, op
         Route.Shortcuts -> ShortcutsScreen(model, back)
         Route.HomeAssistant -> HomeAssistantScreen(model, insideEditor, open, back)
         Route.Hue -> HueScreen(model, insideEditor, open, back)
+        Route.Mijia -> MijiaScreen(model, insideEditor, open, back)
         Route.Devices -> DevicesScreen(model, back)
     }
 }

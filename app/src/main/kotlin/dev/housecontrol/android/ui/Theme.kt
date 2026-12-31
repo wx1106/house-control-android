@@ -80,6 +80,7 @@ object Palette {
     val red = Color(0xFFFF786E)
 
     val smartLife = Color(0xFFFF7A3D)
+    val mijia = Color(0xFFFF6900)
     val homeAssistant = Color(0xFF18BCF2)
     val hue = Color(0xFFC38BFF)
 }

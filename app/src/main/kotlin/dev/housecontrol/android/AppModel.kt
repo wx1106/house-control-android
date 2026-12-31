@@ -43,7 +43,7 @@ data class Banner(val kind: Kind, val text: String, val id: Long = System.nanoTi
 
 /** Where the settings open, and the connection screens the editor opens over itself. */
 enum class Route {
-    Pairing, SmartLife, Shortcuts, HomeAssistant, Hue, Devices;
+    Pairing, SmartLife, Shortcuts, HomeAssistant, Hue, Mijia, Devices;
 
     companion object {
         /** The screen a connection id of the web editor ("smartlife", "hue"…) stands for. */
@@ -51,6 +51,7 @@ enum class Route {
             "smartlife" -> SmartLife
             "homeassistant" -> HomeAssistant
             "hue" -> Hue
+            "mijia" -> Mijia
             else -> null
         }
     }
@@ -110,6 +111,7 @@ class AppModel(private val context: Context) {
     // Home Assistant and Hue (shared with the Mac), Smart Life (this phone's own)
     var homeAssistantName by mutableStateOf<String?>(null); private set
     var hueName by mutableStateOf<String?>(null); private set
+    var mijiaInfo by mutableStateOf(hub.mijia.info); private set
     var smartLifeConnected by mutableStateOf(hub.cloud?.isSmartLifeConnected ?: false); private set
     var smartLifeAccount by mutableStateOf(hub.cloud?.account ?: ""); private set
     /** The User Code entered on the Mac, offered here so it need not be typed again. */
@@ -439,25 +441,11 @@ class AppModel(private val context: Context) {
                 }
             }
             "mijia.connect" -> scope.launch {
-                try {
-                    val client = hub.mijia.client
-                    client.login(
-                        message.optString("account"), message.optString("password"),
-                        message.optString("region", "cn"), message.string("icode"),
-                    )
-                    connectionsChanged()
-                    reply(hub.servicesInfo)
-                } catch (error: MijiaFailure) {
-                    val r = JSONObject()
-                    when (error.kind) {
-                        "captcha" -> r.put("captcha", error.extra?.optString("captcha"))
-                        "verify" -> r.put("verify", error.extra?.optJSONArray("verify"))
-                        else -> r.put("error", error.message)
-                    }
-                    reply(r)
-                } catch (error: Exception) {
-                    reply(jsonOf("error" to error.readable))
-                }
+                val r = mijiaLogin(
+                    message.optString("account"), message.optString("password"),
+                    message.optString("region", "cn"), message.string("icode"),
+                )
+                reply(if (r.optBoolean("ok")) hub.servicesInfo else r)
             }
             "mijia.captcha" -> scope.launch {
                 try {
@@ -480,13 +468,8 @@ class AppModel(private val context: Context) {
                 }
             }
             "mijia.verify.code" -> scope.launch {
-                try {
-                    hub.mijia.client.verifyCode(message.optString("code"))
-                    connectionsChanged()
-                    reply(hub.servicesInfo)
-                } catch (error: Exception) {
-                    reply(jsonOf("error" to error.readable))
-                }
+                val r = mijiaVerify(message.optString("code"))
+                reply(if (r.optBoolean("ok")) hub.servicesInfo else r)
             }
             "mijia.devices" -> scope.launch {
                 try {
@@ -753,6 +736,65 @@ class AppModel(private val context: Context) {
         return true
     }
 
+    // MARK: - Mi Home (Xiaomi)
+
+    /**
+     * Signs in to the Xiaomi cloud with the account's password (and a captcha when asked).
+     * Returns `{ok}`, `{captcha}`, `{verify}` (the second-step channels) or `{error}`.
+     */
+    suspend fun mijiaLogin(account: String, password: String, region: String, icode: String?): JSONObject {
+        return try {
+            hub.mijia.client.login(account, password, region, icode)
+            runCatching { hub.mijia.client.devices() }
+            connectionsChanged()
+            web.haptic("success")
+            jsonOf("ok" to true)
+        } catch (error: MijiaFailure) {
+            val r = JSONObject()
+            when (error.kind) {
+                "captcha" -> error.extra?.optString("captcha")?.takeIf { it.isNotEmpty() }?.let { r.put("captcha", it) }
+                "verify" -> error.extra?.optJSONArray("verify")?.let { r.put("verify", it) }
+                else -> r.put("error", error.message)
+            }
+            r
+        } catch (error: Exception) {
+            jsonOf("error" to error.readable)
+        }
+    }
+
+    /** The captcha picture as a data URL. */
+    suspend fun mijiaCaptcha(path: String): String = hub.mijia.client.captcha(path)
+
+    /** Sends the second-step code. Returns `{ok}`, `{captcha}` or `{error}`. */
+    suspend fun mijiaSendCode(captcha: String?): JSONObject {
+        return try {
+            hub.mijia.client.sendVerifyCode(captcha)
+            jsonOf("ok" to true)
+        } catch (error: MijiaFailure) {
+            val r = JSONObject()
+            if (error.kind == "captcha") error.extra?.optString("captcha")?.takeIf { it.isNotEmpty() }?.let { r.put("captcha", it) }
+            else r.put("error", error.message)
+            r
+        } catch (error: Exception) {
+            jsonOf("error" to error.readable)
+        }
+    }
+
+    /** Finishes the second-step verification. Returns `{ok}` or `{error}`. */
+    suspend fun mijiaVerify(code: String): JSONObject {
+        return try {
+            hub.mijia.client.verifyCode(code)
+            runCatching { hub.mijia.client.devices() }
+            connectionsChanged()
+            web.haptic("success")
+            jsonOf("ok" to true)
+        } catch (error: MijiaFailure) {
+            jsonOf("error" to error.message)
+        } catch (error: Exception) {
+            jsonOf("error" to error.readable)
+        }
+    }
+
     fun disconnect(service: String) {
         hub.disconnect(service)
         connectionsChanged()
@@ -779,6 +821,7 @@ class AppModel(private val context: Context) {
         homeAssistantName = if (ha.optBoolean("connected")) ha.optString("name", "Home Assistant") else null
         val hue = hub.hue.info
         hueName = if (hue.optBoolean("connected")) hue.optString("name", "Hue 桥接器") else null
+        mijiaInfo = hub.mijia.info
         smartLifeConnected = hub.cloud?.isSmartLifeConnected ?: false
         smartLifeAccount = hub.cloud?.account ?: ""
         linkedDevices = hub.linkedDeviceCount

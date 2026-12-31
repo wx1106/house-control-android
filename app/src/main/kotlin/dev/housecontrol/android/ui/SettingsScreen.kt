@@ -244,14 +244,22 @@ private fun SmartLifeSection(model: AppModel, open: (Route) -> Unit, confirm: (C
 @Composable
 private fun ConnectionsSection(model: AppModel, open: (Route) -> Unit) {
     Section("更多连接") {
+        val mijia = model.mijiaInfo
+        val mijiaOn = mijia.optBoolean("connected")
         Card {
             LinkRow(R.drawable.lucide_house_wifi, "Home Assistant", model.homeAssistantName ?: "连接你的服务器", Palette.homeAssistant,
                 status = if (model.homeAssistantName != null) Palette.green else null) { open(Route.HomeAssistant) }
             RowDivider()
             LinkRow(R.drawable.lucide_lightbulb, "Philips Hue", model.hueName ?: "配对 Hue 桥接器", Palette.hue,
                 status = if (model.hueName != null) Palette.green else null) { open(Route.Hue) }
+            RowDivider()
+            LinkRow(R.drawable.lucide_plug, "米家",
+                if (mijiaOn) listOf(mijia.optString("account"), mijia.optString("region")).filter { it.isNotBlank() }.joinToString(" · ")
+                else "登录小米账号，直连灯、空调与窗帘", Palette.mijia,
+                status = if (mijiaOn) Palette.green else null) { open(Route.Mijia) }
         }
         Footnote("在这里或已配对电脑上设置的 Home Assistant 和 Hue，会通过加密连接共享，在两端都能用。" +
+            "米家账号只保存在这台手机上，不随配对同步。" +
             "Apple Home 只存在于苹果设备：想在这里控制 HomeKit 或 Matter 配件，请把它们接入 Home Assistant。")
     }
 }
@@ -266,8 +274,8 @@ private fun AboutSection() {
             RowDivider()
             InfoRow("隐私", "无账号、无统计分析")
         }
-        Footnote("House Control 只与你自己的设备通信：" + (if (BuildConfig.SMART_LIFE) "Smart Life 的涂鸦服务器、" else "") + "你的 Home Assistant、Hue 桥接器，以及" +
-            "已配对的电脑。除此之外不会向本机外发送任何数据。")
+        Footnote("House Control 只与你自己的设备通信：" + (if (BuildConfig.SMART_LIFE) "Smart Life 的涂鸦服务器、" else "") + "你的 Home Assistant、Hue 桥接器、" +
+            "米家（小米云端），以及已配对的电脑。除此之外不会向本机外发送任何数据。")
         Card {
             LinkRow(R.drawable.lucide_globe, "官网", "功能介绍、帮助与 Mac 应用", external = true) { browse(About.WEBSITE) }
             RowDivider()
