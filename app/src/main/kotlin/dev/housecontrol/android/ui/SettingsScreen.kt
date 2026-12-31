@@ -2,7 +2,6 @@ package dev.housecontrol.android.ui
 
 import android.content.Intent
 import android.net.Uri
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +27,8 @@ import dev.housecontrol.android.AppModel
 import dev.housecontrol.android.BuildConfig
 import dev.housecontrol.android.R
 import dev.housecontrol.android.Route
-import dev.housecontrol.android.sync.SyncClient
+
+import androidx.compose.ui.graphics.Color as UiColor
 
 /** Who makes House Control and where to find it. */
 object About {
@@ -41,7 +41,7 @@ object About {
     const val SOURCE = "https://github.com/0xProbabillity/house-control-android"
 }
 
-/** Which home is shown, the link to the Mac, Smart Life and the other connections. */
+/** Which home is shown, and the platform connections right on this screen. */
 @Composable
 fun SettingsScreen(model: AppModel, open: (Route) -> Unit, close: () -> Unit) {
     var confirm by remember { mutableStateOf<Confirmation?>(null) }
@@ -49,9 +49,7 @@ fun SettingsScreen(model: AppModel, open: (Route) -> Unit, close: () -> Unit) {
         HomeSection(model, open)
         EarlierSection(model) { confirm = it }
         ShortcutsSection(model, open)
-        MacSection(model, open) { confirm = it }
-        if (model.hub.cloud != null) SmartLifeSection(model, open) { confirm = it }
-        ConnectionsSection(model, open)
+        ConnectionsSection(model, open) { confirm = it }
         AboutSection()
     }
     confirm?.let { ConfirmDialog(it) { confirm = null } }
@@ -108,7 +106,7 @@ private fun HomeSection(model: AppModel, open: (Route) -> Unit) {
             SecondaryButton("导入文件", Modifier.weight(1f), R.drawable.lucide_download) { model.requestImport() }
         }
         if (!model.hasCustomPlan) {
-            Footnote("在这里创建自己的家，或与 Mac / PC 上的 House Control 配对，那边画好的户型会自动同步过来。")
+            Footnote("在这里创建自己的家，或导入已有的户型文件。")
         }
     }
 }
@@ -128,12 +126,12 @@ private fun EarlierSection(model: AppModel, confirm: (Confirmation) -> Unit) {
                 ListRow(R.drawable.lucide_refresh_ccw, home.name, "${format.format(java.util.Date(home.date))} · $rooms，$devices",
                     Palette.accent, onClick = {
                         confirm(Confirmation("恢复「${home.name}」？",
-                            "它将成为本机和已配对 Mac 上的家；当前的家也会在这里保留一份。",
+                            "它将成为本机上的家；当前的家也会在这里保留一份。",
                             "恢复") { model.restoreEarlier(home) })
                     })
             }
         }
-        Footnote("当文件、编辑器或已配对的 Mac 替换当前家之前，原来的家会在这里保留一份。")
+        Footnote("当文件、编辑器或导入操作替换当前家之前，原来的家会在这里保留一份。")
     }
 }
 
@@ -154,102 +152,121 @@ private fun ShortcutsSection(model: AppModel, open: (Route) -> Unit) {
     }
 }
 
+/** The platform connections, laid out right in Settings like the old Smart Life screen. */
 @Composable
-private fun MacSection(model: AppModel, open: (Route) -> Unit, confirm: (Confirmation) -> Unit) {
-    Section("Mac 或 PC") {
-        val name = model.macName
-        if (name != null) {
-            val status = model.syncStatus
+private fun ConnectionsSection(model: AppModel, open: (Route) -> Unit, confirm: (Confirmation) -> Unit) {
+    val mijia = model.mijiaInfo
+    PlatformSection(
+        title = "米家",
+        icon = R.drawable.lucide_plug,
+        tint = Palette.mijia,
+        connected = mijia.optBoolean("connected"),
+        name = mijia.optString("account", "米家账号"),
+        connectedDetail = "已连接 · ${mijia.optInt("devices")} 台设备",
+        detail = "使用小米账号登录后，米家里的灯、空调和窗帘就能接入这个家。",
+        connectLabel = "连接米家",
+        onConnect = { open(Route.Mijia) },
+        confirm = confirm,
+        disconnectTitle = "断开米家？",
+        disconnectMessage = "米家设备将恢复为本机上的模拟设备。",
+        onDisconnect = { model.disconnect("mijia") },
+    )
+    val ha = model.homeAssistantInfo
+    PlatformSection(
+        title = "Home Assistant",
+        icon = R.drawable.lucide_house_wifi,
+        tint = Palette.homeAssistant,
+        connected = ha.optBoolean("connected"),
+        name = model.homeAssistantName ?: "Home Assistant",
+        connectedDetail = ha.optString("url"),
+        detail = "连接本地 Home Assistant，控制其中接入的灯具、空调和窗帘。",
+        connectLabel = "连接 Home Assistant",
+        onConnect = { open(Route.HomeAssistant) },
+        confirm = confirm,
+        disconnectTitle = "断开 Home Assistant？",
+        disconnectMessage = "已链接的设备将恢复为本机上的模拟设备。",
+        onDisconnect = { model.disconnect("homeassistant") },
+    )
+    val hue = model.hueInfo
+    PlatformSection(
+        title = "Philips Hue",
+        icon = R.drawable.lucide_lightbulb,
+        tint = Palette.hue,
+        connected = hue.optBoolean("connected"),
+        name = model.hueName ?: "Hue 桥接器",
+        connectedDetail = hue.optString("host"),
+        detail = "连接 Hue 桥接器，控制桥接器上的灯光。",
+        connectLabel = "连接 Philips Hue",
+        onConnect = { open(Route.Hue) },
+        confirm = confirm,
+        disconnectTitle = "断开 Philips Hue？",
+        disconnectMessage = "已链接的灯光将恢复为本机上的模拟设备。",
+        onDisconnect = { model.disconnect("hue") },
+    )
+    if (model.hub.cloud != null) {
+        PlatformSection(
+            title = "Smart Life",
+            icon = R.drawable.lucide_plug,
+            tint = Palette.smartLife,
+            connected = model.smartLifeConnected,
+            name = model.smartLifeAccount.ifEmpty { "已登录" },
+            connectedDetail = when (model.linkedDevices) {
+                0 -> "此户型中未链接设备"
+                1 -> "正在控制 1 台设备"
+                else -> "正在控制 ${model.linkedDevices} 台设备"
+            },
+            detail = "使用 Smart Life 或涂鸦智能账号登录后，户型里链接的灯和空调就会变成真实设备。",
+            connectLabel = "连接 Smart Life",
+            onConnect = { open(Route.SmartLife) },
+            confirm = confirm,
+            disconnectTitle = "退出 Smart Life 登录？",
+            disconnectMessage = "灯和空调将恢复为本机上的模拟设备。",
+            onDisconnect = { model.signOut() },
+        )
+    }
+    Footnote("一个家里可以同时使用多个平台。连接后可在户型编辑器里把每盏灯、每台空调绑到具体设备。")
+}
+
+@Composable
+private fun PlatformSection(
+    title: String,
+    icon: Int,
+    tint: UiColor,
+    connected: Boolean,
+    name: String,
+    connectedDetail: String,
+    detail: String,
+    connectLabel: String,
+    onConnect: () -> Unit,
+    confirm: (Confirmation) -> Unit,
+    disconnectTitle: String,
+    disconnectMessage: String,
+    onDisconnect: () -> Unit,
+) {
+    Section(title) {
+        if (connected) {
             Card {
-                ListRow(R.drawable.lucide_laptop, name, syncText(model), Palette.accent, status = syncColor(status))
-                if (status is SyncClient.Status.Failed) {
-                    RowDivider()
-                    Text(status.reason, Modifier.fillMaxWidth().padding(14.dp), style = TextStyle(fontSize = 13.5.sp, color = Palette.red))
-                }
+                ListRow(icon, name, connectedDetail, tint, status = Palette.green)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("立即同步", Modifier.weight(1f), R.drawable.lucide_refresh_cw) { model.syncNow() }
-                SecondaryButton("取消配对", Modifier.width(120.dp), tint = Palette.red) {
-                    confirm(Confirmation("与 $name 取消配对？", "户型仍保留在本机，但不再与电脑同步。", "取消配对") {
-                        model.unpair()
-                    })
+                SecondaryButton("管理", Modifier.weight(1f), R.drawable.lucide_sliders_horizontal) { onConnect() }
+                SecondaryButton("断开连接", Modifier.width(130.dp), tint = Palette.red) {
+                    confirm(Confirmation(disconnectTitle, disconnectMessage, "断开连接") { onDisconnect() })
                 }
-            }
-            Footnote("两台设备在同一 Wi-Fi 下时，任一端保存的改动（户型、设备链接、Home Assistant 和 Hue）都会同步到另一端。")
-        } else {
-            Card(padding = 16.dp) {
-                Row(verticalAlignment = Alignment.Top) {
-                    IconBadge(R.drawable.lucide_laptop, Palette.accent)
-                    Spacer(Modifier.width(14.dp))
-                    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("可选：连接 Mac 或 PC", style = Type.title)
-                        Text("与 Mac 或 PC 上的 House Control 配对后，房间、灯具、设备链接和平台连接在两台设备上保持一致，" +
-                            "改哪一边都一样。", style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp))
-                    }
-                }
-            }
-            PrimaryButton("与 Mac 或 PC 配对", icon = R.drawable.lucide_scan_qr_code) { open(Route.Pairing) }
-        }
-    }
-}
-
-private fun syncColor(status: SyncClient.Status) = when (status) {
-    SyncClient.Status.Connected -> Palette.green
-    is SyncClient.Status.Failed -> Palette.red
-    else -> Palette.warm
-}
-
-private fun syncText(model: AppModel): String = when (model.syncStatus) {
-    SyncClient.Status.Connected -> "已连接 · 已是最新"
-    SyncClient.Status.Connecting -> "正在连接…"
-    is SyncClient.Status.Failed -> "未同步"
-    else -> model.lastSync?.let { "上次同步：" + DateUtils.getRelativeTimeSpanString(it).toString().lowercase() }
-        ?: "正在此 Wi-Fi 中查找…"
-}
-
-@Composable
-private fun SmartLifeSection(model: AppModel, open: (Route) -> Unit, confirm: (Confirmation) -> Unit) {
-    Section("Smart Life") {
-        if (model.smartLifeConnected) {
-            Card {
-                ListRow(R.drawable.lucide_shield_check, model.smartLifeAccount.ifEmpty { "已登录" },
-                    when (model.linkedDevices) {
-                        0 -> "此户型中未链接设备"
-                        1 -> "正在控制 1 台设备"
-                        else -> "正在控制 ${model.linkedDevices} 台设备"
-                    }, Palette.green)
-            }
-            SecondaryButton("退出登录", tint = Palette.red) {
-                confirm(Confirmation("退出 Smart Life 登录？", "灯和空调将恢复为本机上的模拟设备。", "退出登录") {
-                    model.signOut()
-                })
             }
         } else {
             Card(padding = 16.dp) {
                 Row(verticalAlignment = Alignment.Top) {
-                    IconBadge(R.drawable.lucide_plug, Palette.smartLife)
+                    IconBadge(icon, tint)
                     Spacer(Modifier.width(14.dp))
                     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("未登录", style = Type.title)
-                        Text("使用 Smart Life 或涂鸦智能账号登录后，户型里链接的灯和空调" +
-                            "就会变成真实设备。", style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp))
+                        Text("未连接", style = Type.title)
+                        Text(detail, style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp))
                     }
                 }
             }
-            SecondaryButton("连接 Smart Life", icon = R.drawable.lucide_link_2) { open(Route.SmartLife) }
+            SecondaryButton(connectLabel, icon = R.drawable.lucide_link_2) { onConnect() }
         }
-    }
-}
-
-@Composable
-private fun ConnectionsSection(model: AppModel, open: (Route) -> Unit) {
-    Section("连接") {
-        Card {
-            LinkRow(R.drawable.lucide_link_2, "连接",
-                "米家、Home Assistant、Philips Hue、Smart Life / 涂鸦",
-                Palette.accent) { open(Route.Connect) }
-        }
-        Footnote("连接在户型编辑器里设置，那里也把每盏灯、每台空调绑到具体设备。一个家里可以同时用多个平台。")
     }
 }
 
@@ -264,7 +281,7 @@ private fun AboutSection() {
             InfoRow("隐私", "无账号、无统计分析")
         }
         Footnote("House Control 只与你自己的设备通信：" + (if (BuildConfig.SMART_LIFE) "Smart Life 的涂鸦服务器、" else "") + "你的 Home Assistant、Hue 桥接器、" +
-            "米家（小米云端），以及已配对的电脑。除此之外不会向本机外发送任何数据。")
+            "米家（小米云端）。除此之外不会向本机外发送任何数据。")
         Card {
             LinkRow(R.drawable.lucide_globe, "官网", "功能介绍、帮助与 Mac 应用", external = true) { browse(About.WEBSITE) }
             RowDivider()
