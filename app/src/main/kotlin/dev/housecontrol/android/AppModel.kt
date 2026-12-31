@@ -23,8 +23,6 @@ import dev.housecontrol.android.mijia.MijiaFailure
 import dev.housecontrol.android.sync.SyncClient
 import dev.housecontrol.android.sync.SyncPairing
 import dev.housecontrol.android.sync.SyncState
-import dev.housecontrol.android.web.FnApi
-import dev.housecontrol.android.web.FnWeb
 import dev.housecontrol.android.web.HomeWeb
 import dev.housecontrol.android.widgets.QuickActions
 import dev.housecontrol.android.widgets.WidgetBridge
@@ -82,8 +80,6 @@ class AppModel(private val context: Context) {
     val sync = SyncClient(context, secret("sync"), scope)
     val discovery = ServiceDiscovery(context)
     val web = HomeWeb(context)
-    /** The fnOS (飞牛) interface: the NAS edition's own page, served from the app. */
-    val fnWeb: FnWeb by lazy { FnWeb(context, FnApi(this)) }
     val widgets = WidgetBridge(context, scope)
     val quickActions = QuickActions(context)
 

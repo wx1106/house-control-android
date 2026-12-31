@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
         // register their own, which come first.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                model.fnWeb.back { handled -> if (!handled) moveTaskToBack(true) }
+                model.web.back { handled -> if (!handled) moveTaskToBack(true) }
             }
         })
         setContent { HouseTheme { Root(model) } }
@@ -39,13 +39,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        model.fnWeb.setVisible(true)
         model.web.setVisible(true)
         model.editorWeb?.setVisible(true)
     }
 
     override fun onStop() {
-        model.fnWeb.setVisible(false)
         model.web.setVisible(false)
         model.editorWeb?.setVisible(false)
         super.onStop()

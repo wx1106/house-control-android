@@ -36,16 +36,6 @@ val copyWeb by tasks.registering(Sync::class) {
     into(webAssets.map { it.dir("web") })
 }
 
-// The fnOS (飞牛) build of the web UI: its compiled public/ directory, exactly as the NAS
-// edition serves it. This is the whole interface of the Android app now.
-val fnosDir = rootProject.layout.projectDirectory.dir("web-fnos")
-val fnosAssets = layout.buildDirectory.dir("generated/fnos-assets")
-val copyFnos by tasks.registering(Sync::class) {
-    description = "Puts the fnOS web UI where the app's assets come from."
-    from(fnosDir)
-    into(fnosAssets.map { it.dir("fnos") })
-}
-
 // Release signing: .signing/release.properties (storeFile, storePassword, keyAlias, keyPassword),
 // or the same four as HOUSE_SIGNING_* environment variables (CI). Neither is in the repository.
 val signing = Properties().apply {
@@ -65,8 +55,8 @@ android {
         applicationId = "dev.housecontrol.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.5.7"
+        versionCode = 5
+        versionName = "1.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -113,7 +103,6 @@ android {
     }
 
     sourceSets["main"].assets.srcDir(webAssets)
-    sourceSets["main"].assets.srcDir(fnosAssets)
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -137,7 +126,7 @@ kotlin {
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
 }
 
-tasks.named("preBuild") { dependsOn(copyWeb, copyFnos) }
+tasks.named("preBuild") { dependsOn(copyWeb) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.09.00")
