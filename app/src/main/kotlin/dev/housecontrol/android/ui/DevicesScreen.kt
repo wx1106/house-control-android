@@ -3,6 +3,7 @@ package dev.housecontrol.android.ui
 import dev.housecontrol.android.BuildConfig
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,6 +82,8 @@ fun DevicesScreen(model: AppModel, back: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<Picking?>(null) }
     var adding by remember { mutableStateOf(false) }
+    // Survives DevicePicker / AddDevicesScreen so returning keeps the device list's scroll offset.
+    val listScroll = rememberScrollState()
 
     fun load() {
         loading = true
@@ -123,7 +126,7 @@ fun DevicesScreen(model: AppModel, back: () -> Unit) {
         return
     }
 
-    Screen("设备", onBack = back, trailing = {
+    Screen("设备", onBack = back, scrollState = listScroll, trailing = {
         if (loading) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(18.dp), color = Palette.muted, strokeWidth = 2.dp)
         else if (model.hasAnyConnection) TextLink("刷新", color = Palette.accent) { load() }
     }) {

@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +41,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +79,10 @@ fun Root(model: AppModel) {
         model.editorWeb?.setInsets(top, bottom, left, right)
     }
     FileRequests(model)
+    // Live above Overlay: Settings keeps its scroll position and sub-screen states even when
+    // the sheet is dismissed and opened again.
+    val settingsScroll = rememberScrollState()
+    val stateHolder = rememberSaveableStateHolder()
 
     Box(Modifier.fillMaxSize().background(Palette.background)) {
         WebHost(model.web, Modifier.fillMaxSize())
@@ -84,7 +91,7 @@ fun Root(model: AppModel) {
             BackHandler { model.showNewHome = false }
             NewHomeScreen(model) { model.showNewHome = false }
         }
-        Overlay(model.showSettings) { SettingsFlow(model) }
+        Overlay(model.showSettings) { SettingsFlow(model, settingsScroll, stateHolder) }
         Overlay(model.showEditor) { EditorScreen(model) }
         BannerView(model.banner, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 6.dp))
     }
@@ -139,10 +146,8 @@ private fun Overlay(visible: Boolean, content: @Composable () -> Unit) {
 
 /** Settings and the screens under it, one after the other: back goes up a level. */
 @Composable
-private fun SettingsFlow(model: AppModel) {
+private fun SettingsFlow(model: AppModel, settingsScroll: ScrollState, stateHolder: SaveableStateHolder) {
     val stack = model.settingsStack
-    // Kept above AnimatedContent so going into a sub-screen and back restores the scroll position.
-    val settingsScroll = rememberScrollState()
     val back = { if (stack.isEmpty()) model.showSettings = false else model.settingsStack = stack.dropLast(1) }
     BackHandler(onBack = back)
     AnimatedContent(
@@ -153,10 +158,12 @@ private fun SettingsFlow(model: AppModel) {
         },
         label = "settings",
     ) { screens ->
-        val open: (Route) -> Unit = { model.settingsStack = screens + it }
-        when (val route = screens.lastOrNull()) {
-            null -> SettingsScreen(model, open, { model.showSettings = false }, settingsScroll)
-            else -> RouteScreen(model, route, insideEditor = false, open = open, back = back, done = { model.showSettings = false })
+        stateHolder.SaveableStateProvider(screens.joinToString(">").ifEmpty { "settings" }) {
+            val open: (Route) -> Unit = { model.settingsStack = screens + it }
+            when (val route = screens.lastOrNull()) {
+                null -> SettingsScreen(model, open, { model.showSettings = false }, settingsScroll)
+                else -> RouteScreen(model, route, insideEditor = false, open = open, back = back, done = { model.showSettings = false })
+            }
         }
     }
 }
