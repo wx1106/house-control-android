@@ -2,14 +2,11 @@ package dev.housecontrol.android.ui
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.housecontrol.android.AppModel
@@ -154,100 +150,58 @@ private fun ShortcutsSection(model: AppModel, open: (Route) -> Unit) {
     }
 }
 
-/** The platform connections: one tappable card per platform, right in Settings. */
+/** All platform connections in one compact card, with 未连接 / 已连接 xx under each name. */
 @Composable
 private fun ConnectionsSection(model: AppModel, open: (Route) -> Unit) {
-    val mijia = model.mijiaInfo
-    PlatformCard(
-        title = "米家",
-        icon = R.drawable.lucide_plug,
-        tint = Palette.mijia,
-        connected = mijia.optBoolean("connected"),
-        connectedAs = mijia.optString("account", "米家账号"),
-        detail = "使用小米账号登录后，米家里的灯、空调和窗帘就能接入这个家。",
-        connectedDetail = "已链接 ${mijia.optInt("devices")} 台设备",
-        onClick = { open(Route.Mijia) },
-    )
-    val ha = model.homeAssistantInfo
-    PlatformCard(
-        title = "Home Assistant",
-        icon = R.drawable.lucide_house_wifi,
-        tint = Palette.homeAssistant,
-        connected = ha.optBoolean("connected"),
-        connectedAs = model.homeAssistantName ?: "Home Assistant",
-        detail = "连接本地 Home Assistant，控制其中接入的灯具、空调和窗帘。",
-        connectedDetail = ha.optString("url"),
-        onClick = { open(Route.HomeAssistant) },
-    )
-    val hue = model.hueInfo
-    PlatformCard(
-        title = "Philips Hue",
-        icon = R.drawable.lucide_lightbulb,
-        tint = Palette.hue,
-        connected = hue.optBoolean("connected"),
-        connectedAs = model.hueName ?: "Hue 桥接器",
-        detail = "连接 Hue 桥接器，控制桥接器上的灯光。",
-        connectedDetail = hue.optString("host"),
-        onClick = { open(Route.Hue) },
-    )
-    if (model.hub.cloud != null) {
-        PlatformCard(
-            title = "Smart Life",
-            icon = R.drawable.lucide_plug,
-            tint = Palette.smartLife,
-            connected = model.smartLifeConnected,
-            connectedAs = model.smartLifeAccount.ifEmpty { "Smart Life 账号" },
-            detail = "使用 Smart Life 或涂鸦智能账号登录后，户型里链接的灯和空调就会变成真实设备。",
-            connectedDetail = when (model.linkedDevices) {
-                0 -> "此户型中未链接设备"
-                1 -> "正在控制 1 台设备"
-                else -> "正在控制 ${model.linkedDevices} 台设备"
-            },
-            onClick = { open(Route.SmartLife) },
-        )
-    }
-    Footnote("一个家里可以同时使用多个平台。连接后可在户型编辑器里把每盏灯、每台空调绑到具体设备。")
-}
-
-/** The whole card is the button; its small status line reads 未连接 or 已连接 xx. */
-@Composable
-private fun PlatformCard(
-    title: String,
-    icon: Int,
-    tint: UiColor,
-    connected: Boolean,
-    connectedAs: String,
-    detail: String,
-    connectedDetail: String,
-    onClick: () -> Unit,
-) {
-    Section(title) {
-        Card(modifier = Modifier.clickable(onClick = onClick), padding = 16.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(icon, tint)
-                Spacer(Modifier.width(14.dp))
-                androidx.compose.foundation.layout.Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        if (connected) "已连接 $connectedAs" else "未连接",
-                        style = TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (connected) Palette.green else Palette.faint,
-                        ),
-                    )
-                    Text(
-                        if (connected) connectedDetail else detail,
-                        style = TextStyle(fontSize = 14.sp, color = Palette.muted, lineHeight = 19.sp),
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
-                Chevron()
+    Section("连接") {
+        Card {
+            val mijia = model.mijiaInfo
+            val mijiaOn = mijia.optBoolean("connected")
+            PlatformRow(R.drawable.lucide_plug, "米家",
+                if (mijiaOn) "已连接 ${mijia.optString("account", "米家账号")}" else "未连接",
+                Palette.mijia, mijiaOn) { open(Route.Mijia) }
+            RowDivider()
+            val ha = model.homeAssistantInfo
+            val haOn = ha.optBoolean("connected")
+            PlatformRow(R.drawable.lucide_house_wifi, "Home Assistant",
+                if (haOn) "已连接 ${ha.optString("name", model.homeAssistantName ?: "Home Assistant")}" else "未连接",
+                Palette.homeAssistant, haOn) { open(Route.HomeAssistant) }
+            RowDivider()
+            val hue = model.hueInfo
+            val hueOn = hue.optBoolean("connected")
+            PlatformRow(R.drawable.lucide_lightbulb, "Philips Hue",
+                if (hueOn) "已连接 ${hue.optString("name", model.hueName ?: "Hue 桥接器")}" else "未连接",
+                Palette.hue, hueOn) { open(Route.Hue) }
+            if (model.hub.cloud != null) {
+                RowDivider()
+                PlatformRow(R.drawable.lucide_plug, "Smart Life",
+                    if (model.smartLifeConnected) "已连接 ${model.smartLifeAccount.ifEmpty { "Smart Life 账号" }}" else "未连接",
+                    Palette.smartLife, model.smartLifeConnected) { open(Route.SmartLife) }
             }
         }
+        Footnote("一个家里可以同时使用多个平台。连接后可在户型编辑器里把每盏灯、每台空调绑到具体设备。")
     }
+}
+
+@Composable
+private fun PlatformRow(
+    icon: Int,
+    title: String,
+    status: String,
+    tint: UiColor,
+    connected: Boolean,
+    onClick: () -> Unit,
+) {
+    ListRow(
+        icon = icon,
+        title = title,
+        detail = status,
+        tint = tint,
+        onClick = onClick,
+        status = if (connected) Palette.green else null,
+        detailColor = if (connected) Palette.green else Palette.faint,
+        trailing = { Chevron() },
+    )
 }
 
 @Composable

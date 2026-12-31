@@ -182,6 +182,7 @@ fun ListRow(
     tint: Color = Palette.accent,
     onClick: (() -> Unit)? = null,
     status: Color? = null,
+    detailColor: Color? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -201,7 +202,7 @@ fun ListRow(
                         StatusDot(status)
                         Spacer(Modifier.width(7.dp))
                     }
-                    Text(detail, style = Type.detail, maxLines = 2)
+                    Text(detail, style = Type.detail.copy(color = detailColor ?: Type.detail.color), maxLines = 2)
                 }
             }
         }
