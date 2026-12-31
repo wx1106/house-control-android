@@ -49,8 +49,6 @@ class FnWeb(context: Context, private val api: FnApi) {
     private val server = FnServer(appContext, api) { JSONObject().put("lang", "zh-CN") }
     private var view: WebView? = null
     private var loaded = false
-    /** The system bars and the camera cutout (top, bottom, left, right), in CSS pixels. */
-    private var insets = listOf(0f, 0f, 0f, 0f)
     /** Goes up when the WebView was replaced (its renderer died), so the screen shows the new one. */
     var generation by mutableIntStateOf(0)
         private set
@@ -104,19 +102,12 @@ class FnWeb(context: Context, private val api: FnApi) {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
     }
 
-    /** The system bars changed (rotation, gesture navigation): the page's safe areas follow. */
-    fun setInsets(top: Float, bottom: Float, left: Float, right: Float) {
-        val next = listOf(top, bottom, left, right)
-        if (insets == next) return
-        insets = next
-        main.post { view?.evaluateJavascript(insetScript(), null) }
-    }
-
-    private fun insetScript(): String = buildString {
-        for ((edge, value) in listOf("top", "bottom", "left", "right").zip(insets)) {
-            append("document.documentElement.style.setProperty('--safe-$edge-preview','${value}px');")
-        }
-        append("window.dispatchEvent(new Event('resize'));")
+    /** The native shell's settings button opens the fnOS settings window. */
+    fun openSettings() {
+        view?.evaluateJavascript(
+            "(function(){var b=document.querySelector('button.round[aria-label=\"设置与户型\"]');if(b){b.click();return '1'}return '0'})()",
+            null,
+        )
     }
 
     /**
@@ -247,10 +238,6 @@ class FnWeb(context: Context, private val api: FnApi) {
                 runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
             return true
-        }
-
-        override fun onPageFinished(view: WebView, url: String) {
-            view.evaluateJavascript(insetScript(), null)
         }
 
         /** The renderer was killed (memory pressure in the background): a new web view takes over. */

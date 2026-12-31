@@ -5,13 +5,26 @@ import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -20,33 +33,78 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.housecontrol.android.AppModel
+import dev.housecontrol.android.R
 import dev.housecontrol.android.web.FnWeb
 
 /**
- * The whole interface is the fnOS (飞牛) edition of House Control: its compiled page,
- * served from the app's assets and wired to the phone's own services. No native screens
- * come up over it — settings, connections, the editor and the 3D home are all the NAS
- * build's own UI.
+ * Android's own shell around the fnOS (飞牛) build: the native top bar, status/navigation
+ * bar insets, back handling and file picker live here; the 3D home, settings tabs,
+ * connections and plan editor inside the content area are the NAS edition's own code.
  */
 @Composable
 fun Root(model: AppModel) {
-    val density = LocalDensity.current
-    val direction = LocalLayoutDirection.current
-    val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-    val top = safe.getTop(density) / density.density
-    val bottom = safe.getBottom(density) / density.density
-    val left = safe.getLeft(density, direction) / density.density
-    val right = safe.getRight(density, direction) / density.density
     val page = model.fnWeb
-    LaunchedEffect(top, bottom, left, right, page) { page.setInsets(top, bottom, left, right) }
+    val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     LaunchedEffect(page) { page.load() }
-    Box(Modifier.fillMaxSize().background(Palette.background).imePadding()) {
-        FnHost(page, Modifier.fillMaxSize())
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.background)
+            .windowInsetsPadding(safe)
+            .imePadding()
+    ) {
+        FnTopBar(page)
+        FnHost(page, Modifier.fillMaxSize().weight(1f))
+    }
+}
+
+/** The Android-designed header: title and native actions above the fnOS content. */
+@Composable
+private fun FnTopBar(page: FnWeb) {
+    Column(Modifier.fillMaxWidth().background(Color(0xFF101624))) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShellIconButton(R.drawable.lucide_arrow_left, "返回") { page.back { } }
+            Spacer(Modifier.width(8.dp))
+            Text("家庭控制", color = Palette.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            ShellIconButton(R.drawable.lucide_settings_2, "设置") { page.openSettings() }
+        }
+        Spacer(Modifier.height(1.dp).fillMaxWidth().background(Palette.line))
+    }
+}
+
+@Composable
+private fun ShellIconButton(icon: Int, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x14FFFFFF))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = label,
+            tint = Palette.text,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

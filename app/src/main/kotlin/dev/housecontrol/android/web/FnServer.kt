@@ -234,6 +234,24 @@ class FnServer(private val context: Context, private val api: FnApi, private val
       if (!root.style.getPropertyValue('--safe-' + edge + '-preview')) root.style.setProperty('--safe-' + edge + '-preview', '0px');
     }
   }
+  // The fnOS page reserves the status bar for its home top bar and editor, but not for the
+  // settings window's tab strip (`.set-side`), which ends up underneath Android's status bar
+  // and cannot be tapped. Keep every top-level control below the system bars.
+  const style = document.createElement('style');
+  style.textContent = [
+    '@media (width<=720px){',
+    '.set-side{padding-top:calc(var(--safe-top-preview, 0px) + 10px) !important}',
+    '.set-content{padding-bottom:calc(20px + var(--safe-bottom-preview, 0px)) !important}',
+    '}',
+    'html:not(.ios) .top{padding-top:calc(var(--safe-top-preview, 0px) + 20px) !important}'
+  ].join('');
+  function addSafeStyle() {
+    const target = document.head || document.documentElement;
+    if (!target) return false;
+    target.appendChild(style);
+    return true;
+  }
+  if (!addSafeStyle()) document.addEventListener('DOMContentLoaded', addSafeStyle);
   function send(name, href) {
     fetch(href).then((r) => r.blob()).then((blob) => {
       const reader = new FileReader();
