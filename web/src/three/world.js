@@ -14,6 +14,7 @@ import { festiveUnit } from './festive.js';
 import { createChristmas } from './christmas.js';
 import { VacuumUnit } from './vacuum.js';
 import { TVUnit } from './tv.js';
+import { roomBounds } from '../config.js';
 
 export const STAGE_BG = '#0a0e1a';
 
@@ -263,7 +264,8 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
     const H = level.wallHeight;
     if (f?.kind === 'room') {
       const r = config.rooms.find((x) => x.id === f.id);
-      box = new THREE.Box3(new THREE.Vector3(r.x, y, r.z), new THREE.Vector3(r.x + r.w, y + H * 0.75, r.z + r.d));
+      const b = roomBounds(r);
+      box = new THREE.Box3(new THREE.Vector3(b.minX, y, b.minZ), new THREE.Vector3(b.maxX, y + H * 0.75, b.maxZ));
       fill = 0.84;
     } else if (f?.kind === 'camera') {
       // The camera and the part of its room it looks at.
@@ -287,7 +289,8 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
       const unit = vacuums.get(f.id);
       const id = unit.roomOf(unit.where) || unit.cfg.room;
       const r = config.rooms.find((x) => x.id === id);
-      box = new THREE.Box3(new THREE.Vector3(r.x, y, r.z), new THREE.Vector3(r.x + r.w, y + H * 0.5, r.z + r.d));
+      const b = roomBounds(r);
+      box = new THREE.Box3(new THREE.Vector3(b.minX, y, b.minZ), new THREE.Vector3(b.maxX, y + H * 0.5, b.maxZ));
       fill = 0.84;
     } else if (f?.kind === 'light') {
       // A tree or a garland, and a little of the room round it.

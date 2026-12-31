@@ -97,28 +97,100 @@ function festiveOf(l, H) {
   return null;
 }
 
+/** A room is one rectangle (`rect`, or x/z/w/d once normalised) and optionally more
+ *  rectangles in `parts`, so an L-shaped room is one room made of two rectangles. */
+export function roomRects(room) {
+  const main = Array.isArray(room.rect) ? room.rect : [room.x, room.z, room.w, room.d];
+  return Array.isArray(room.parts) && room.parts.length ? [main, ...room.parts] : [main];
+}
+
+export function roomArea(room) {
+  return roomRects(room).reduce((sum, r) => sum + r[2] * r[3], 0);
+}
+
+export function roomBounds(room) {
+  const rects = roomRects(room);
+  return {
+    minX: Math.min(...rects.map((r) => r[0])),
+    minZ: Math.min(...rects.map((r) => r[1])),
+    maxX: Math.max(...rects.map((r) => r[0] + r[2])),
+    maxZ: Math.max(...rects.map((r) => r[1] + r[3])),
+  };
+}
+
+export function inRoom(room, [x, z]) {
+  return roomRects(room).some(([rx, rz, rw, rd]) => x >= rx - 1e-6 && x <= rx + rw + 1e-6 && z >= rz - 1e-6 && z <= rz + rd + 1e-6);
+}
+
+/** The outer walls of a room's rectangles, as axis-aligned segments `{ axis, c, a, b, inside }`.
+ *  Edges where two of its own rectangles meet are left out: that seam is not a wall. */
+export function roomEdges(room) {
+  const blocks = roomRects(room);
+  const edges = [];
+  blocks.forEach(([x, z, w, d], i) => {
+    const sides = [
+      { axis: 'x', c: z, a: x, b: x + w, inside: 1 },
+      { axis: 'x', c: z + d, a: x, b: x + w, inside: -1 },
+      { axis: 'z', c: x, a: z, b: z + d, inside: 1 },
+      { axis: 'z', c: x + w, a: z, b: z + d, inside: -1 },
+    ];
+    for (const s of sides) {
+      // Every place another block of this room touches the same line cuts the side in pieces.
+      const cuts = [s.a, s.b];
+      for (let j = 0; j < blocks.length; j++) {
+        if (j === i) continue;
+        const [bx, bz, bw, bd] = blocks[j];
+        const lo = s.axis === 'x' ? bx : bz;
+        const hi = s.axis === 'x' ? bx + bw : bz + bd;
+        if (hi <= s.a + 1e-6 || lo >= s.b - 1e-6) continue;
+        const faces = s.axis === 'x' ? [bz, bz + bd] : [bx, bx + bw];
+        if (faces.some((v) => Math.abs(v - s.c) < 1e-6)) cuts.push(Math.max(s.a, lo), Math.min(s.b, hi));
+      }
+      cuts.sort((p, q) => p - q);
+      for (let k = 0; k < cuts.length - 1; k++) {
+        const a = cuts[k];
+        const b = cuts[k + 1];
+        if (b - a < 1e-6) continue;
+        // The piece goes if its outer face lies inside another block of the same room.
+        const mid = (a + b) / 2;
+        const px = s.axis === 'x' ? mid : s.c - s.inside * 0.01;
+        const pz = s.axis === 'x' ? s.c - s.inside * 0.01 : mid;
+        const covered = blocks.some(([bx, bz, bw, bd]) =>
+          px > bx + 1e-4 && px < bx + bw - 1e-4 && pz > bz + 1e-4 && pz < bz + bd - 1e-4);
+        if (!covered) edges.push({ axis: s.axis, c: s.c, a, b, inside: s.inside });
+      }
+    }
+  });
+  return edges;
+}
+
 /** Where an outlet at `pos` sits: on the nearest wall of `room`, facing into it. `rot` turns
  *  the model's front (+z) into the room; `inset` is half the wall's thickness, so the plate
  *  touches the wall's face (exterior walls are thicker than the ones between two rooms). */
 export function wallMount(room, rooms, [x, z]) {
-  const walls = [
-    { d: z - room.z, pos: [x, room.z], rot: 0, n: [0, 1] },
-    { d: room.z + room.d - z, pos: [x, room.z + room.d], rot: 180, n: [0, -1] },
-    { d: x - room.x, pos: [room.x, z], rot: 90, n: [1, 0] },
-    { d: room.x + room.w - x, pos: [room.x + room.w, z], rot: -90, n: [-1, 0] },
-  ];
-  const wall = walls.reduce((a, b) => (b.d < a.d ? b : a));
-  const along = wall.n[0] ? 1 : 0; // the coordinate that runs along the wall
-  const lo = along ? room.z : room.x;
-  const hi = along ? room.z + room.d : room.x + room.w;
-  const p = [...wall.pos];
-  p[along] = Math.min(hi - 0.15, Math.max(lo + 0.15, p[along]));
+  const edges = roomEdges(room);
+  if (!edges.length) return null;
+  let best = null;
+  for (const e of edges) {
+    const along = e.axis === 'x' ? x : z; // the coordinate that runs along the wall
+    const across = e.axis === 'x' ? z : x;
+    const d = Math.abs(across - e.c);
+    if (!best || d < best.d) best = { e, d, along };
+  }
+  const { e, along } = best;
+  const lo = Math.min(e.a, e.b);
+  const hi = Math.max(e.a, e.b);
+  const p = along < lo ? lo : along > hi ? hi : along;
+  const t = Math.min(hi - 0.15, Math.max(lo + 0.15, p));
+  // Facing into the room: `inside` is the side the room's floor lies on.
+  const n = e.axis === 'x' ? [0, e.inside] : [e.inside, 0];
+  const rot = e.axis === 'x' ? (e.inside > 0 ? 0 : 180) : (e.inside > 0 ? 90 : -90);
+  const pos = e.axis === 'x' ? [t, e.c] : [e.c, t];
   // Interior when another room on the same floor lies right behind this wall at that point.
-  const behind = [p[0] - wall.n[0] * 0.1, p[1] - wall.n[1] * 0.1];
-  const interior = rooms.some((r) => r !== room && r.level === room.level
-    && behind[0] > r.x && behind[0] < r.x + r.w && behind[1] > r.z && behind[1] < r.z + r.d);
+  const behind = [pos[0] - n[0] * 0.1, pos[1] - n[1] * 0.1];
+  const interior = rooms.some((r) => r.id !== room.id && r.level === room.level && inRoom(r, behind));
   const inset = (interior ? 0.05 : 0.1) + 0.002;
-  return { pos: [p[0] + wall.n[0] * inset, p[1] + wall.n[1] * inset], rot: wall.rot, interior, out: [-wall.n[0], -wall.n[1]] };
+  return { pos: [pos[0] + n[0] * inset, pos[1] + n[1] * inset], rot, interior, out: [-n[0], -n[1]] };
 }
 
 // A home on several floors lists them in "levels", lowest first: [{ id, name, wallHeight? }].
@@ -210,8 +282,14 @@ export function normalize(raw) {
       t('Room "{id}" needs "rect": [x, z, width, depth]', { id: r.id }));
     const [x, z, w, d] = r.rect;
     need(w > 0 && d > 0, t('Room "{id}" has an empty rect', { id: r.id }));
+    const parts = Array.isArray(r.parts) ? r.parts.map((p) => {
+      need(Array.isArray(p) && p.length === 4 && p.every(Number.isFinite),
+        t('Room "{id}" has an invalid "parts" rectangle', { id: r.id }));
+      need(p[2] > 0 && p[3] > 0, t('Room "{id}" has an empty "parts" rectangle', { id: r.id }));
+      return [p[0], p[1], p[2], p[3]];
+    }) : [];
     const level = levelOf(r, (floor) => t('Room "{id}" is on unknown floor "{floor}"', { id: r.id, floor }));
-    return { id: r.id, name: r.name || r.id, x, z, w, d, floor: r.floor || 'oak', level };
+    return { id: r.id, name: r.name || r.id, x, z, w, d, ...(parts.length ? { parts } : {}), floor: r.floor || 'oak', level };
   });
   const roomIds = new Set(rooms.map((r) => r.id));
   const roomLevel = new Map(rooms.map((r) => [r.id, r.level]));
@@ -339,12 +417,16 @@ export function normalize(raw) {
     return f.type === 'stairs' && f.height == null ? { ...f, level, height: H + SLAB } : { ...f, level };
   });
 
-  const box = (rs) => ({
-    minX: Math.min(...rs.map((r) => r.x)),
-    minZ: Math.min(...rs.map((r) => r.z)),
-    maxX: Math.max(...rs.map((r) => r.x + r.w)),
-    maxZ: Math.max(...rs.map((r) => r.z + r.d)),
-  });
+  const box = (rs) => {
+    const rects = rs.flatMap(roomRects);
+    if (!rects.length) return { minX: 0, minZ: 0, maxX: 0, maxZ: 0 };
+    return {
+      minX: Math.min(...rects.map((r) => r[0])),
+      minZ: Math.min(...rects.map((r) => r[1])),
+      maxX: Math.max(...rects.map((r) => r[0] + r[2])),
+      maxZ: Math.max(...rects.map((r) => r[1] + r[3])),
+    };
+  };
   // A floor with no rooms yet borrows the outline of the whole home.
   const all = box(rooms);
   for (const l of levels) {

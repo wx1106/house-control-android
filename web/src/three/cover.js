@@ -2,6 +2,7 @@
 // slide apart as `position` goes from 0 (closed) to 1 (open).
 import * as THREE from 'three';
 import { cyl, shadows } from './kit.js';
+import { roomRects } from '../config.js';
 
 const PLEATS = 6;
 const PLEAT_DEPTH = 0.052;
@@ -41,8 +42,13 @@ export class CoverUnit {
     let nx = dz / span;
     let nz = -dx / span;
     if (room) {
-      const toRoomX = room.x + room.w / 2 - (x1 + x2) / 2;
-      const toRoomZ = room.z + room.d / 2 - (z1 + z2) / 2;
+      // The middle of the block the curtain hangs on (an L-shaped room has several).
+      const mx = (x1 + x2) / 2;
+      const mz = (z1 + z2) / 2;
+      const blocks = roomRects(room).map(([bx, bz, bw, bd]) => [bx + bw / 2, bz + bd / 2]);
+      const near = blocks.reduce((a, b) => (Math.hypot(b[0] - mx, b[1] - mz) < Math.hypot(a[0] - mx, a[1] - mz) ? b : a));
+      const toRoomX = near[0] - mx;
+      const toRoomZ = near[1] - mz;
       if (nx * toRoomX + nz * toRoomZ < 0) { nx = -nx; nz = -nz; }
     }
     this.group.position.set(x1 + nx * 0.13, 0, z1 + nz * 0.13);

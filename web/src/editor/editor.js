@@ -6,6 +6,7 @@ import './editor.css';
 import {
   normalize, loadRawConfig, LIGHT_KINDS, FLOOR_KINDS, isLinked, levelsOf,
   TREE_STYLES, TREE_COLORS, TREE_ORNAMENTS, TREE_TOPPERS, GARLAND_STYLES, FESTIVE_PALETTES, FESTIVE_EFFECTS,
+  roomRects, roomEdges, roomArea, roomBounds, inRoom as pointInRoom,
 } from '../config.js';
 import { createWorld } from '../three/world.js';
 import { FURNITURE_TYPES, footprint } from '../three/furniture.js';
@@ -255,9 +256,13 @@ export async function bootEditor(root) {
     const i = list.findIndex((l) => l.id === id);
     return i > 0 ? list[i - 1] : null;
   }
-  const outline = (rooms) => rooms.length && {
-    minX: Math.min(...rooms.map((r) => r.rect[0])), minZ: Math.min(...rooms.map((r) => r.rect[1])),
-    maxX: Math.max(...rooms.map((r) => r.rect[0] + r.rect[2])), maxZ: Math.max(...rooms.map((r) => r.rect[1] + r.rect[3])),
+  const outline = (rooms) => {
+    if (!rooms.length) return null;
+    const rects = rooms.flatMap(roomRects);
+    return {
+      minX: Math.min(...rects.map((r) => r[0])), minZ: Math.min(...rects.map((r) => r[1])),
+      maxX: Math.max(...rects.map((r) => r[0] + r[2])), maxZ: Math.max(...rects.map((r) => r[1] + r[3])),
+    };
   };
 
   function checkLevel() {
@@ -348,13 +353,12 @@ export async function bootEditor(root) {
   // An opening on a wall only one room of the floor has (an outside wall).
   function outside(o, rooms) {
     const mid = [(o.from[0] + o.to[0]) / 2, (o.from[1] + o.to[1]) / 2];
-    const on = (r) => {
-      const [x, z, w, d] = r.rect;
+    const on = (r) => roomRects(r).some(([x, z, w, d]) => {
       const inX = mid[0] >= x - 1e-3 && mid[0] <= x + w + 1e-3;
       const inZ = mid[1] >= z - 1e-3 && mid[1] <= z + d + 1e-3;
       return inX && inZ && (Math.abs(mid[0] - x) < 1e-3 || Math.abs(mid[0] - x - w) < 1e-3
         || Math.abs(mid[1] - z) < 1e-3 || Math.abs(mid[1] - z - d) < 1e-3);
-    };
+    });
     return rooms.filter(on).length < 2;
   }
 
@@ -366,7 +370,11 @@ export async function bootEditor(root) {
     pinLevels();
     const rooms = levelRooms(from.id);
     for (const r of rooms) {
-      doc.rooms.push({ id: uniqueId(`${r.id}.${id}`.replace(/[^a-z0-9.]+/gi, '')), name: r.name, rect: [...r.rect], floor: r.floor, level: id });
+      doc.rooms.push({
+        id: uniqueId(`${r.id}.${id}`.replace(/[^a-z0-9.]+/gi, '')), name: r.name, rect: [...r.rect],
+        ...(Array.isArray(r.parts) && r.parts.length ? { parts: r.parts.map((b) => [...b]) } : {}),
+        floor: r.floor, level: id,
+      });
     }
     for (const o of doc.openings.filter((x) => x.level === from.id)) {
       if (o.type === 'door' && outside(o, rooms)) continue; // the front door stays downstairs
@@ -584,7 +592,7 @@ export async function bootEditor(root) {
   /* ---------- sidebar ---------- */
 
   function rowLabel(kind, item) {
-    if (kind === 'room') return [item.name || item.id, t('{width} × {depth} m', { width: formatNumber(fix(item.rect[2])), depth: formatNumber(fix(item.rect[3])) })];
+    if (kind === 'room') return [item.name || item.id, roomLabel(item)];
     if (kind === 'light') {
       const look = item.tree ? t('Christmas tree') : item.garland ? t('Garland') : item.outlet ? t('Outlet') : label(LIGHT_LABEL, item.type);
       return [item.name || item.id, `${roomName(item.room)} · ${look}`];
@@ -600,7 +608,56 @@ export async function bootEditor(root) {
   }
 
   const roomName = (id) => doc.rooms.find((r) => r.id === id)?.name || id || '';
-  const roomAt = ([x, z]) => levelRooms().find((r) => x >= r.rect[0] && x <= r.rect[0] + r.rect[2] && z >= r.rect[1] && z <= r.rect[1] + r.rect[3]);
+  const roomAt = (p) => levelRooms().find((r) => pointInRoom(r, p));
+
+  // A room's second line in the list: its size, or its area when it is made of several rectangles.
+  function roomLabel(room) {
+    if (roomRects(room).length > 1) return t('{area} m²', { area: formatNumber(fix(roomArea(room))) });
+    return t('{width} × {depth} m', { width: formatNumber(fix(room.rect[2])), depth: formatNumber(fix(room.rect[3])) });
+  }
+
+  // Two rectangles that share an edge (or overlap): their rooms can become one.
+  const rectTouch = (a, b) => {
+    const ox = Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]);
+    const oz = Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]);
+    return ox >= -1e-6 && oz >= -1e-6 && (ox > 1e-6 || oz > 1e-6);
+  };
+
+  // Rooms on the same floor that touch this one.
+  function mergeable(index) {
+    const room = doc.rooms[index];
+    if (!room) return [];
+    const blocks = roomRects(room);
+    return doc.rooms.map((r, i) => ({ r, i })).filter(({ r, i }) => i !== index
+      && (r.level ?? firstLevel()) === (room.level ?? firstLevel())
+      && roomRects(r).some((b) => blocks.some((a) => rectTouch(a, b))));
+  }
+
+  // Makes two touching rooms one room made of all their rectangles; its things come along.
+  // A notch in the outline (an L-shaped room) needs no wall inside it any more.
+  function mergeRooms(index, otherIndex) {
+    const room = doc.rooms[index];
+    const other = doc.rooms[otherIndex];
+    if (!room || !other || room === other) return;
+    snapshot();
+    const seen = new Set();
+    const parts = [];
+    for (const b of [...roomRects(other), ...(room.parts || [])].map((r) => [fix(r[0]), fix(r[1]), fix(r[2]), fix(r[3])])) {
+      const k = b.join(',');
+      if (seen.has(k)) continue;
+      seen.add(k);
+      parts.push(b);
+    }
+    room.parts = parts;
+    const dropId = other.id;
+    for (const key of ['lights', 'acs', 'covers', 'cameras', 'vacuums', 'tvs']) {
+      for (const d of doc[key] || []) if (d.room === dropId) d.room = room.id;
+    }
+    doc.rooms.splice(otherIndex, 1);
+    sel = { kind: 'room', index: doc.rooms.indexOf(room) };
+    touch();
+    toast(t('Merged with {name}', { name: other.name || dropId }));
+  }
 
   function renderSidebar() {
     const nodes = [h(`button.row.home-row${sel.kind === 'home' ? '.active' : ''}`, { onclick: () => select({ kind: 'home' }) },
@@ -729,7 +786,8 @@ export async function bootEditor(root) {
 
   // Whether an item's middle is in the part of the plan on show.
   function inView(item) {
-    const p = item.pos || item.from || (item.rect && [item.rect[0] + item.rect[2] / 2, item.rect[1] + item.rect[3] / 2]);
+    const b = item.rect && roomBounds(item);
+    const p = item.pos || item.from || (b && [(b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2]);
     if (!p || !view) return true;
     return p[0] > view.x && p[0] < view.x + view.w && p[1] > view.y && p[1] < view.y + view.h;
   }
@@ -744,7 +802,9 @@ export async function bootEditor(root) {
     if (kind === 'room') {
       copy.id = uniqueId(item.id);
       copy.name = `${item.name || item.id} 2`;
-      copy.rect[0] = fix(item.rect[0] + item.rect[2]);
+      const shift = item.rect[2];
+      copy.rect[0] = fix(item.rect[0] + shift);
+      if (Array.isArray(copy.parts)) copy.parts = copy.parts.map(([x, z, w, d]) => [fix(x + shift), z, w, d]);
     } else if (kind === 'light' || kind === 'ac' || kind === 'cover' || kind === 'camera' || kind === 'vacuum' || kind === 'tv') {
       copy.id = uniqueId(item.id);
       if (kind === 'cover') { copy.from = [...copy.from]; copy.to = [...copy.to]; }
@@ -784,6 +844,7 @@ export async function bootEditor(root) {
   function splitRoom(index) {
     const room = doc.rooms[index];
     if (!room) return;
+    if (roomRects(room).length > 1) { toast(t('A merged room cannot be split'), true); return; }
     const [x, z, w, d] = room.rect;
     if (Math.max(w, d) < MIN_ROOM * 2) { toast(t('Too small to split'), true); return; }
     snapshot();
@@ -815,8 +876,7 @@ export async function bootEditor(root) {
     const room = doc.rooms[index];
     if (!room || id === (room.level ?? firstLevel())) return;
     pinLevels();
-    const [x, z, w, d] = room.rect;
-    const inside = ([px, pz]) => px >= x - 1e-6 && px <= x + w + 1e-6 && pz >= z - 1e-6 && pz <= z + d + 1e-6;
+    const inside = (p) => pointInRoom(room, p);
     for (const f of doc.furniture) if (f.level === room.level && Array.isArray(f.pos) && inside(f.pos)) f.level = id;
     for (const o of doc.openings) if (o.level === room.level && inside(o.from) && inside(o.to)) o.level = id;
     room.level = id;
@@ -903,8 +963,10 @@ export async function bootEditor(root) {
     if (under) {
       const ghost = sv('g', { class: 'p-ghost' });
       for (const r of levelRooms(under.id)) {
-        const [x, z, w, d] = r.rect;
-        ghost.append(sv('rect', { x, y: z, width: w, height: d }), svText({ x: x + w / 2, y: z + d / 2, class: 'p-ghost-label' }, r.name || r.id));
+        const blocks = roomRects(r);
+        const main = blocks.reduce((a, b) => (b[2] * b[3] > a[2] * a[3] ? b : a));
+        for (const [x, z, w, d] of blocks) ghost.append(sv('rect', { x, y: z, width: w, height: d }));
+        ghost.append(svText({ x: main[0] + main[2] / 2, y: main[1] + main[3] / 2, class: 'p-ghost-label' }, r.name || r.id));
       }
       kids.push(ghost);
       // The stairs coming up from below show over this floor's rooms: that is where the landing goes.
@@ -918,11 +980,20 @@ export async function bootEditor(root) {
 
     doc.rooms.forEach((r, i) => {
       if (!here('room', r)) return;
-      const [x, z, w, d] = r.rect;
-      kids.push(sv('g', { class: `p-room${isSel('room', i) ? ' sel' : ''}`, 'data-kind': 'room', 'data-index': i },
-        sv('rect', { x, y: z, width: w, height: d, fill: FLOOR_FILL[r.floor] || FLOOR_FILL.oak }),
-        svText({ x: x + w / 2, y: z + d / 2 - 0.02, class: 'p-label' }, r.name || r.id),
-        svText({ x: x + w / 2, y: z + d / 2 + 0.3, class: 'p-dim' }, `${fix(w)} × ${fix(d)}`)));
+      const blocks = roomRects(r);
+      const main = blocks.reduce((a, b) => (b[2] * b[3] > a[2] * a[3] ? b : a));
+      const g = sv('g', { class: `p-room${isSel('room', i) ? ' sel' : ''}`, 'data-kind': 'room', 'data-index': i });
+      for (const [x, z, w, d] of blocks) g.append(sv('rect', { x, y: z, width: w, height: d, fill: FLOOR_FILL[r.floor] || FLOOR_FILL.oak }));
+      // Only the outer outline is drawn: the seam between two blocks of a merged room is no wall.
+      for (const e of roomEdges(r)) {
+        const [x1, y1, x2, y2] = e.axis === 'x' ? [e.a, e.c, e.b, e.c] : [e.c, e.a, e.c, e.b];
+        g.append(sv('line', { x1, y1, x2, y2, class: 'edge' }));
+      }
+      const cx = main[0] + main[2] / 2;
+      const cz = main[1] + main[3] / 2;
+      g.append(svText({ x: cx, y: cz - 0.02, class: 'p-label' }, r.name || r.id),
+        svText({ x: cx, y: cz + 0.3, class: 'p-dim' }, blocks.length > 1 ? `${fix(roomArea(r))} m²` : `${fix(main[2])} × ${fix(main[3])}`));
+      kids.push(g);
     });
 
     kids.push(ghostStairs);
@@ -1053,14 +1124,15 @@ export async function bootEditor(root) {
     const reach = pixels(big ? 22 : 9);
     const room = sel.kind === 'room' && doc.rooms[sel.index];
     if (room && here('room', room)) {
-      const [x, z, w, d] = room.rect;
-      for (const [name, [fx, fz]] of Object.entries(HANDLES)) {
-        const cx = x + w * fx;
-        const cz = z + d * fz;
-        const attrs = { 'data-kind': 'resize', 'data-index': sel.index, 'data-handle': name };
-        kids.push(sv('circle', { cx, cy: cz, r: reach, class: `hit grab ${name}`, ...attrs }),
-          sv('circle', { cx, cy: cz, r: name.length === 2 ? r : r * 0.8, class: `p-handle ${name}`, ...attrs }));
-      }
+      roomRects(room).forEach(([x, z, w, d], bi) => {
+        for (const [name, [fx, fz]] of Object.entries(HANDLES)) {
+          const cx = x + w * fx;
+          const cz = z + d * fz;
+          const attrs = { 'data-kind': 'resize', 'data-index': sel.index, 'data-handle': name, 'data-block': bi };
+          kids.push(sv('circle', { cx, cy: cz, r: reach, class: `hit grab ${name}`, ...attrs }),
+            sv('circle', { cx, cy: cz, r: name.length === 2 ? r : r * 0.8, class: `p-handle ${name}`, ...attrs }));
+        }
+      });
     }
     const open = sel.kind === 'opening' && doc.openings[sel.index] || sel.kind === 'cover' && doc.covers?.[sel.index];
     if (open && here(sel.kind, open)) {
@@ -1095,28 +1167,28 @@ export async function bootEditor(root) {
   function snapAC(ac, [x, z], margin = 0.6) {
     const room = roomAt([x, z]) || doc.rooms.find((r) => r.id === ac.room);
     if (!room) return;
-    const [rx, rz, rw, rd] = room.rect;
-    const options = [
-      ['north', Math.abs(z - rz)], ['south', Math.abs(z - (rz + rd))],
-      ['west', Math.abs(x - rx)], ['east', Math.abs(x - (rx + rw))],
-    ].sort((p, q) => p[1] - q[1]);
-    const wall = options[0][0];
+    let best = null;
+    for (const e of roomEdges(room)) {
+      const along = e.axis === 'x' ? x : z;
+      const across = e.axis === 'x' ? z : x;
+      const lo = Math.min(e.a, e.b);
+      const hi = Math.max(e.a, e.b);
+      const t = hi - lo > margin * 2 ? clamp(along, lo + margin, hi - margin) : (lo + hi) / 2;
+      const d = Math.hypot(along - t, across - e.c);
+      if (!best || d < best.d) best = { e, t, d };
+    }
+    if (!best) return;
+    const { e } = best;
+    const wall = e.axis === 'x' ? (e.inside > 0 ? 'north' : 'south') : (e.inside > 0 ? 'west' : 'east');
     ac.room = room.id;
     ac.wall = wall;
-    const cx = fix(clamp(round(x), rx + margin, rx + rw - margin));
-    const cz = fix(clamp(round(z), rz + margin, rz + rd - margin));
-    ac.pos = wall === 'north' ? [cx, rz] : wall === 'south' ? [cx, fix(rz + rd)] : wall === 'west' ? [rx, cz] : [fix(rx + rw), cz];
+    const t = fix(round(best.t));
+    ac.pos = e.axis === 'x' ? [t, fix(e.c)] : [fix(e.c), t];
   }
 
-  // Every room edge on this floor: a wall running along `axis` at `c`, from `a` to `b`.
+  // Every wall on this floor (the outer outline of each room): `axis`, `c`, from `a` to `b`.
   function walls() {
-    const out = [];
-    for (const r of levelRooms()) {
-      const [x, z, w, d] = r.rect;
-      out.push({ axis: 'x', c: z, a: x, b: x + w }, { axis: 'x', c: z + d, a: x, b: x + w },
-        { axis: 'z', c: x, a: z, b: z + d }, { axis: 'z', c: x + w, a: z, b: z + d });
-    }
-    return out;
+    return levelRooms().flatMap((r) => roomEdges(r).map((e) => ({ axis: e.axis, c: e.c, a: e.a, b: e.b })));
   }
 
   // Lays a door or a window of length `len` on the wall nearest to the point, centred there.
@@ -1145,8 +1217,7 @@ export async function bootEditor(root) {
     const rooms = [...levelRooms(), ...(below() ? levelRooms(below().id) : [])];
     for (const r of rooms) {
       if (r === skip) continue;
-      xs.push(r.rect[0], r.rect[0] + r.rect[2]);
-      zs.push(r.rect[1], r.rect[1] + r.rect[3]);
+      for (const [x, z, w, d] of roomRects(r)) { xs.push(x, x + w); zs.push(z, z + d); }
     }
     return { xs, zs };
   }
@@ -1183,7 +1254,9 @@ export async function bootEditor(root) {
   function startDrag(kind, index, ev, handle) {
     const start = planPoint(ev);
     if (kind === 'resize') {
-      drag = { kind, index, start, handle, rect: [...doc.rooms[index].rect] };
+      const block = Number(ev.target?.dataset?.block || 0);
+      const room = doc.rooms[index];
+      drag = { kind, index, start, handle, block, rect: [...(block ? room.parts[block - 1] : room.rect)] };
       return;
     }
     if (kind === 'oend') {
@@ -1196,9 +1269,9 @@ export async function bootEditor(root) {
     const item = doc[KEYS[kind]][index];
     drag = { kind, index, start, moved: false };
     if (kind === 'room') {
-      const [x, z, w, d] = item.rect;
-      const inside = ([px, pz]) => px >= x - 1e-6 && px <= x + w + 1e-6 && pz >= z - 1e-6 && pz <= z + d + 1e-6;
+      const inside = (p) => pointInRoom(item, p);
       drag.rect = [...item.rect];
+      drag.parts = (item.parts || []).map((p) => [...p]);
       // Everything standing in the room travels with it.
       drag.riders = [
         ...doc.lights.filter((l) => l.room === item.id).map((o) => ({ o, pos: [...o.pos] })),
@@ -1259,7 +1332,9 @@ export async function bootEditor(root) {
       if (hd.includes('e')) x1 = Math.max(edge(x + w + px - drag.start[0], lines.xs, 'x'), x0 + MIN_ROOM);
       if (hd.includes('n')) z0 = Math.min(edge(z + pz - drag.start[1], lines.zs, 'z'), z1 - MIN_ROOM);
       if (hd.includes('s')) z1 = Math.max(edge(z + d + pz - drag.start[1], lines.zs, 'z'), z0 + MIN_ROOM);
-      item.rect = [fix(x0), fix(z0), fix(x1 - x0), fix(z1 - z0)];
+      const next = [fix(x0), fix(z0), fix(x1 - x0), fix(z1 - z0)];
+      if (drag.block) { if (!Array.isArray(item.parts)) item.parts = []; item.parts[drag.block - 1] = next; }
+      else item.rect = next;
     } else if (drag.kind === 'oend') {
       const o = doc[KEYS[drag.ofKind || 'opening']][drag.index];
       const alongX = drag.from[1] === drag.to[1];
@@ -1283,6 +1358,7 @@ export async function bootEditor(root) {
       }
       item.rect[0] = fix(x + mx);
       item.rect[1] = fix(z + mz);
+      if (drag.parts) item.parts = drag.parts.map(([px0, pz0, pw, pd]) => [fix(px0 + mx), fix(pz0 + mz), pw, pd]);
       for (const r of drag.riders) r.o.pos = [fix(r.pos[0] + mx), fix(r.pos[1] + mz)];
       for (const r of [...(drag.openings || []), ...(drag.covers || [])]) {
         r.o.from = [fix(r.from[0] + mx), fix(r.from[1] + mz)];
@@ -1481,6 +1557,8 @@ export async function bootEditor(root) {
     } else if (kind === 'room') {
       head(item.name || item.id, t('id: {id}', { id: item.id }));
       const list = levelList();
+      const blocks = roomRects(item);
+      const mates = mergeable(sel.index);
       nodes.push(section(t('Room'),
         bind(t('Name'), text(), prop(item, 'name', '')),
         row(bind(t('Flooring'), choice(labelled(FLOOR_KINDS, FLOOR_LABEL)), { ...prop(item, 'floor', 'oak'), event: 'change' }),
@@ -1488,13 +1566,20 @@ export async function bootEditor(root) {
             get: () => item.level ?? firstLevel(), set: (v) => moveRoomToLevel(sel.index, v), event: 'change',
           }) : null),
         h('div.fields',
-          h('button.btn', { onclick: () => splitRoom(sel.index) }, icon('split', 14, 2.2), t('Split in two')),
+          blocks.length < 2 ? h('button.btn', { onclick: () => splitRoom(sel.index) }, icon('split', 14, 2.2), t('Split in two')) : null,
           h('button.btn', { onclick: duplicate }, icon('duplicate', 14, 2.2), t('Duplicate')))),
+      blocks.length > 1 ? section(t('Shape'),
+        h('p.note', t('Made of {n} rectangles: a notch between them is part of the room, and their seam is not a wall. Drag the dots on the plan to size each rectangle.', { n: blocks.length }))) : null,
+      mates.length ? section(t('Merge with a neighbour'),
+        ...mates.map(({ r, i }) => h('button.btn.wide', { onclick: () => mergeRooms(sel.index, i) }, t('Merge with {name}', { name: r.name || r.id }))),
+        h('p.note', t('Rooms that share an edge become one room. Lamps and devices of both rooms stay, and no wall is drawn where the two rectangles meet.'))) : null,
       section(t('Position & size, m'),
         row(bind('X', number(0.1), { ...at(item, 'rect', 0), parse: parseNum }), bind('Z', number(0.1), { ...at(item, 'rect', 1), parse: parseNum })),
         row(bind(t('Width'), number(0.1), { ...at(item, 'rect', 2), parse: parseNum }), bind(t('Depth'), number(0.1), { ...at(item, 'rect', 3), parse: parseNum })),
-        h('p.note', isPhone ? t('Drag the dots on its corners and sides to resize it. Rooms that share an edge get an interior wall there; add a door or an “open” gap to connect them.')
-          : t('Drag the dots on its corners and sides to resize it; edges snap to other rooms (hold ⌥ not to). Rooms that share an edge get an interior wall there; add a door or an “open” gap to connect them.'))));
+        h('p.note', blocks.length > 1
+          ? t('These numbers are the main rectangle; the other rectangles move with the room and each has its own handles on the plan.')
+          : (isPhone ? t('Drag the dots on its corners and sides to resize it. Rooms that share an edge get an interior wall there; add a door or an “open” gap to connect them.')
+            : t('Drag the dots on its corners and sides to resize it; edges snap to other rooms (hold ⌥ not to). Rooms that share an edge get an interior wall there; add a door or an “open” gap to connect them.')))));
     } else if (kind === 'light') {
       head(item.name || item.id, t('id: {id}', { id: item.id }));
       item.capabilities ||= [];
@@ -2137,7 +2222,7 @@ export async function bootEditor(root) {
       // A selected room is grabbed anywhere inside it, even over its furniture and lamps.
       const room = sel.kind === 'room' && doc.rooms[sel.index];
       const [px, pz] = planPoint(ev);
-      const inRoom = room && px >= room.rect[0] && px <= room.rect[0] + room.rect[2] && pz >= room.rect[1] && pz <= room.rect[1] + room.rect[3];
+      const inRoom = room && pointInRoom(room, [px, pz]);
       const handle = kind === 'resize' || kind === 'oend';
       if (handle || (kind && kind !== 'none' && isSel(kind, index)) || (inRoom && kind !== 'light' && kind !== 'ac')) {
         const what = handle || isSel(kind, index) ? [kind, index] : ['room', sel.index];

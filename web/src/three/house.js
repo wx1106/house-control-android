@@ -1,7 +1,7 @@
 // Turns the rooms + openings of a plan into floors, walls and windows.
 import * as THREE from 'three';
 import { box, mat, at, floorMesh } from './kit.js';
-import { SLAB } from '../config.js';
+import { SLAB, roomRects } from '../config.js';
 
 const EXT_T = 0.2;   // exterior wall thickness
 const INT_T = 0.1;   // interior wall thickness
@@ -24,10 +24,12 @@ function wallSegments(config) {
   };
 
   for (const r of config.rooms) {
-    line('x', r.z).edges.push({ a: r.x, b: r.x + r.w, inside: 1 });
-    line('x', r.z + r.d).edges.push({ a: r.x, b: r.x + r.w, inside: -1 });
-    line('z', r.x).edges.push({ a: r.z, b: r.z + r.d, inside: 1 });
-    line('z', r.x + r.w).edges.push({ a: r.z, b: r.z + r.d, inside: -1 });
+    for (const [x, z, w, d] of roomRects(r)) {
+      line('x', z).edges.push({ a: x, b: x + w, inside: 1, rid: r.id });
+      line('x', z + d).edges.push({ a: x, b: x + w, inside: -1, rid: r.id });
+      line('z', x).edges.push({ a: z, b: z + d, inside: 1, rid: r.id });
+      line('z', x + w).edges.push({ a: z, b: z + d, inside: -1, rid: r.id });
+    }
   }
   for (const o of config.openings) {
     const alongX = o.from[1] === o.to[1];
@@ -47,6 +49,8 @@ function wallSegments(config) {
       const mid = (pts[i] + pts[i + 1]) / 2;
       const covering = l.edges.filter((e) => e.a < mid && mid < e.b);
       if (!covering.length) continue;
+      // Where two rectangles of the same room meet, the seam is not a wall.
+      if (covering.every((e) => e.rid === covering[0].rid)) continue;
       const seg = {
         axis: l.axis, c: l.c, a: pts[i], b: pts[i + 1],
         kind: covering.length > 1 ? 'interior' : 'exterior',
@@ -89,19 +93,21 @@ export function buildHouse(config, level = config.levels[0]) {
     group.add(plinth);
   } else {
     const slab = mat('#1d2232', { rough: 0.9 });
-    for (const r of rooms) {
-      const s = box(r.w + EXT_T, SLAB - 0.01, r.d + EXT_T, slab, { r: 0 });
-      at(s, r.x + r.w / 2, -SLAB, r.z + r.d / 2);
+    for (const r of rooms) for (const [x, z, w, d] of roomRects(r)) {
+      const s = box(w + EXT_T, SLAB - 0.01, d + EXT_T, slab, { r: 0 });
+      at(s, x + w / 2, -SLAB, z + d / 2);
       s.receiveShadow = true;
       group.add(s);
     }
   }
 
   for (const room of rooms) {
-    const floor = floorMesh(room, room.floor);
-    floor.userData = { kind: 'room', id: room.id };
-    floors.push(floor);
-    group.add(floor);
+    for (const [x, z, w, d] of roomRects(room)) {
+      const floor = floorMesh({ x, z, w, d }, room.floor);
+      floor.userData = { kind: 'room', id: room.id };
+      floors.push(floor);
+      group.add(floor);
+    }
   }
 
   const wallBody = mat('#e7e3db', { rough: 0.95 });

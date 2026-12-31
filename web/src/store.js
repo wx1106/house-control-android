@@ -1,4 +1,5 @@
 import { post, call, isNative } from './bridge.js';
+import { roomArea, roomBounds } from './config.js';
 
 const STORAGE_KEY = 'house-control:state:v1';
 
@@ -43,7 +44,7 @@ export const VACUUM_FANS = ['quiet', 'balanced', 'turbo', 'max'];
 // brisk version of a real robot's pace, so a demo clean is over in a few minutes. The 3D robot
 // drives its lanes at whatever speed finishes them in this time.
 export function vacuumJobLength(config, rooms) {
-  const area = rooms.map((id) => config.rooms.find((r) => r.id === id)).filter(Boolean).reduce((a, r) => a + r.w * r.d, 0);
+  const area = rooms.map((id) => config.rooms.find((r) => r.id === id)).filter(Boolean).reduce((a, r) => a + roomArea(r), 0);
   return Math.max(20, area * 4.2);
 }
 export const VACUUM_MOPS = ['off', 'low', 'medium', 'high'];
@@ -432,7 +433,7 @@ export function createStore(config, { timers = true } = {}) {
   function vacuumRooms(id) {
     const cfg = vacuumCfg.get(id);
     const home = config.rooms.find((r) => r.id === cfg.room);
-    const mid = (r) => [r.x + r.w / 2, r.z + r.d / 2];
+    const mid = (r) => { const b = roomBounds(r); return [(b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2]; };
     const [hx, hz] = mid(home);
     return config.rooms.filter((r) => r.level === cfg.level)
       .sort((a, b) => Math.hypot(mid(a)[0] - hx, mid(a)[1] - hz) - Math.hypot(mid(b)[0] - hx, mid(b)[1] - hz))
@@ -465,7 +466,7 @@ export function createStore(config, { timers = true } = {}) {
         const patch = {
           battery: v.battery - 0.15 * fanCost, // about a % every 7 s at balanced
           time: Math.round(done / 60 * 10) / 10,
-          area: Math.min(1, done / length) * job.rooms.reduce((a, rid) => { const r = config.rooms.find((x) => x.id === rid); return a + (r ? r.w * r.d : 0); }, 0),
+          area: Math.min(1, done / length) * job.rooms.reduce((a, rid) => { const r = config.rooms.find((x) => x.id === rid); return a + (r ? roomArea(r) : 0); }, 0),
         };
         if (done >= length || patch.battery <= 15) Object.assign(patch, { status: 'returning', job: { ...job, done, since: now, phase: 'return', from: done } });
         writeVacuum(id, patch);

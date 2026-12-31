@@ -961,5 +961,16 @@
   "{n} room copied from {floor}": "从 {floor} 复制的 {n} 个房间",
   "{n} rule": "{n} 条规则",
   "{n} vacuum": "{n} 台扫地机器人",
-  "“dim the lights”": "“把灯调暗”"
+  "“dim the lights”": "“把灯调暗”",
+  "{area} m²": "{area} 平方米",
+  "Room \"{id}\" has an invalid \"parts\" rectangle": "房间「{id}」的 \"parts\" 矩形格式不正确",
+  "Room \"{id}\" has an empty \"parts\" rectangle": "房间「{id}」的 \"parts\" 矩形为空",
+  "A merged room cannot be split": "合并后的房间不能拆分",
+  "Merged with {name}": "已与「{name}」合并",
+  "Merge with a neighbour": "与相邻房间合并",
+  "Merge with {name}": "与「{name}」合并",
+  "Shape": "形状",
+  "Made of {n} rectangles: a notch between them is part of the room, and their seam is not a wall. Drag the dots on the plan to size each rectangle.": "由 {n} 个矩形组成：矩形之间的缺口属于房间本身，拼接处不再画墙。拖动平面图上的圆点可以调整每个矩形的大小。",
+  "Rooms that share an edge become one room. Lamps and devices of both rooms stay, and no wall is drawn where the two rectangles meet.": "相邻的房间会合并成一个房间。两个房间里的灯具和设备都会保留，拼接处不再画墙。",
+  "These numbers are the main rectangle; the other rectangles move with the room and each has its own handles on the plan.": "以上数值只调整主矩形；其他矩形会随房间一起移动，每个矩形在平面图上都有自己的缩放手柄。"
 }

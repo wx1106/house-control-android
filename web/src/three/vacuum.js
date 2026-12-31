@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { box, cyl, mat, at } from './kit.js';
 import { vacuumJobLength } from '../store.js';
+import { inRoom, roomRects, roomBounds } from '../config.js';
 
 const RADIUS = 0.17;     // the robot, metres
 const LANE = 0.38;       // how far apart its lanes are
@@ -46,7 +47,7 @@ class Path {
   }
 }
 
-const inside = (r, [x, z]) => x > r.x - 1e-3 && x < r.x + r.w + 1e-3 && z > r.z - 1e-3 && z < r.z + r.d + 1e-3;
+const inside = (r, p) => inRoom(r, p);
 
 // The doors and open passages between rooms of a floor: for each pair of rooms, a point just
 // inside each of them on either side of the gap.
@@ -88,8 +89,8 @@ function route(ways, from, to) {
   return steps;
 }
 
-// Lanes up and down room `r`, starting from the corner nearest to `from`.
-function lanes(r, from) {
+// Lanes up and down one rectangle, starting from the corner nearest to `from`.
+function lanesOf(r, from) {
   const x0 = r.x + MARGIN;
   const x1 = r.x + r.w - MARGIN;
   const z0 = r.z + MARGIN;
@@ -110,6 +111,17 @@ function lanes(r, from) {
     if (wide) pts.push([e0, c], [e1, c]); else pts.push([c, e0], [c, e1]);
   }
   return pts;
+}
+
+// Lanes of a room made of one or more rectangles, nearest rectangle to `from` first.
+function lanes(room, from) {
+  const blocks = roomRects(room).map(([x, z, w, d]) => ({ x, z, w, d }));
+  const dist = (b) => {
+    const cx = b.x + b.w / 2;
+    const cz = b.z + b.d / 2;
+    return Math.hypot(cx - from[0], cz - from[1]);
+  };
+  return blocks.sort((a, b) => dist(a) - dist(b)).flatMap((b) => lanesOf(b, from));
 }
 
 /* ---------- the unit ---------- */
