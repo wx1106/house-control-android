@@ -1483,6 +1483,11 @@ export async function bootEditor(root) {
     if (kind === 'home') {
       head(t('Home'), t('Global settings of this plan'));
       doc.camera ||= { azimuth: 34, elevation: 47 };
+      if (isPhone) nodes.push(section(t('Plan file'),
+        h('div.fields',
+          h('button.btn', { onclick: exportPlan }, icon('download', 14, 2.2), t('Export…')),
+          h('button.btn', { onclick: importPlan }, icon('folder', 14, 2.2), t('Import…'))),
+        h('p.note', t('Export saves this plan as a JSON file. Import replaces the plan being edited — press “Save & apply” afterwards.'))));
       if (isPhone) nodes.push(section(t('Real devices'), links.sidebarRow(false, () => select({ kind: 'connections' }))));
       nodes.push(section(t('Building'),
         row(bind(t('Wall height, m'), number(0.1), { ...prop(doc, 'wallHeight', 2.6), parse: parseNum }),

@@ -413,6 +413,19 @@ class AppModel(private val context: Context) {
         }
     }
 
+    /** Settings → Export file: writes the current home to a file the user picks. */
+    fun exportCurrentPlan() {
+        val plan = currentPlan ?: return
+        val data = try {
+            PlanStore.encode(plan)
+        } catch (error: Exception) {
+            show(Banner(Banner.Kind.Error, error.readable))
+            return
+        }
+        editorPending = null
+        fileRequest = FileRequest.Export(data, plan.optString("name", "我的家"))
+    }
+
     /** Settings → Import file: a plan file becomes this phone's home. */
     fun requestImport() {
         editorPending = null
@@ -437,7 +450,10 @@ class AppModel(private val context: Context) {
 
     fun fileExported(ok: Boolean) {
         fileRequest = null
-        val message = editorPending ?: return
+        val message = editorPending ?: run {
+            if (ok) show(Banner(Banner.Kind.Success, "户型已导出"))
+            return
+        }
         editorPending = null
         editorWeb?.reply(message, if (ok) jsonOf("ok" to true) else jsonOf("cancelled" to true))
     }

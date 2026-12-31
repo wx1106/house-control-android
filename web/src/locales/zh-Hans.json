@@ -972,5 +972,7 @@
   "Shape": "形状",
   "Made of {n} rectangles: a notch between them is part of the room, and their seam is not a wall. Drag the dots on the plan to size each rectangle.": "由 {n} 个矩形组成：矩形之间的缺口属于房间本身，拼接处不再画墙。拖动平面图上的圆点可以调整每个矩形的大小。",
   "Rooms that share an edge become one room. Lamps and devices of both rooms stay, and no wall is drawn where the two rectangles meet.": "相邻的房间会合并成一个房间。两个房间里的灯具和设备都会保留，拼接处不再画墙。",
+  "Plan file": "户型文件",
+  "Export saves this plan as a JSON file. Import replaces the plan being edited — press “Save & apply” afterwards.": "导出会把当前户型保存为 JSON 文件；导入会替换正在编辑的户型，导入后请按「保存并应用」。",
   "These numbers are the main rectangle; the other rectangles move with the room and each has its own handles on the plan.": "以上数值只调整主矩形；其他矩形会随房间一起移动，每个矩形在平面图上都有自己的缩放手柄。"
 }

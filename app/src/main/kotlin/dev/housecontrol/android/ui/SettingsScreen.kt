@@ -99,6 +99,8 @@ private fun HomeSection(model: AppModel, open: (Route) -> Unit) {
             LinkRow(R.drawable.lucide_link_2, "设备",
                 if (model.linkedDevices == 0) "把户型里的设备接到真实设备" else "已链接 ${model.linkedDevices} 台真实设备",
                 Palette.green) { open(Route.Devices) }
+            RowDivider()
+            LinkRow(R.drawable.lucide_upload, "导出户型文件", "保存为 .json 文件，可备份或导入到其他设备") { model.exportCurrentPlan() }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryButton("新建家", Modifier.weight(1f), R.drawable.lucide_plus) { model.showNewHome = true }
