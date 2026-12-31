@@ -55,8 +55,8 @@ android {
         applicationId = "dev.housecontrol.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.57v6"
+        versionCode = 14
+        versionName = "1.57v7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

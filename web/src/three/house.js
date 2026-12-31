@@ -50,7 +50,7 @@ function wallSegments(config) {
       const covering = l.edges.filter((e) => e.a < mid && mid < e.b);
       if (!covering.length) continue;
       // Where two rectangles of the same room meet, the seam is not a wall.
-      if (covering.every((e) => e.rid === covering[0].rid)) continue;
+      if (covering.length > 1 && covering.every((e) => e.rid === covering[0].rid)) continue;
       const seg = {
         axis: l.axis, c: l.c, a: pts[i], b: pts[i + 1],
         kind: covering.length > 1 ? 'interior' : 'exterior',
