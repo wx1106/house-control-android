@@ -108,6 +108,7 @@ html.mode-editor, html.mode-editor body { user-select: none; }
 .p-open.door { stroke: #e9a45a; }
 .p-open.open { stroke: #0a0e1a; stroke-dasharray: 0.16 0.1; }
 .p-open.window { stroke: #6fb0ff; }
+.p-open.cover { stroke: #cfc2b2; stroke-width: 0.16; stroke-dasharray: 0.08 0.04; }
 .p-open.sel { stroke-width: 0.3; filter: drop-shadow(0 0 0.12px #fff); }
 
 .p-ac rect { fill: #5db2ff; stroke: #0a0e1a; stroke-width: 0.04; cursor: move; }
@@ -606,3 +607,6 @@ html.ios.mode-editor body { background: var(--bg); }
 .p-tv .hit { fill: transparent; stroke: none; }
 .p-tv.linked .body { stroke: #6ee7a0; stroke-width: 0.05; }
 .p-tv.sel .body { stroke: #fff; stroke-width: 0.06; }
+
+/* Mi Home / Smart Life captcha image. */
+label.field img.captcha { background: #fff; border: 1px solid #80808047; border-radius: 8px; max-width: 100%; margin: 8px 0 4px; display: block; }

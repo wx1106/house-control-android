@@ -99,6 +99,10 @@ function defaultAC(cfg, outdoor) {
 export const CAMERA_NIGHT = ['auto', 'on', 'off'];
 export const CAMERA_PTZ = ['up', 'down', 'left', 'right'];
 const CAMERA_FIELDS = ['on', 'night', 'motion', 'record', 'flip', 'led'];
+// A curtain: `position` is how far open it is (0 closed, 1 fully open), `on` mirrors it.
+function defaultCover() {
+  return { on: true, position: 1, online: true };
+}
 function defaultCamera() {
   return { on: true, night: 'auto', motion: true, record: true, flip: false, led: true, online: true, pan: 0, tiltBy: 0 };
 }
@@ -119,14 +123,16 @@ export function createStore(config, { timers = true } = {}) {
   const listeners = new Set();
   const lightCfg = new Map(config.lights.map((l) => [l.id, l]));
   const acCfg = new Map(config.acs.map((a) => [a.id, a]));
+  const coverCfg = new Map((config.covers || []).map((c) => [c.id, c]));
   const cameraCfg = new Map((config.cameras || []).map((c) => [c.id, c]));
   const vacuumCfg = new Map((config.vacuums || []).map((v) => [v.id, v]));
   const tvCfg = new Map((config.tvs || []).map((v) => [v.id, v]));
 
   // `festive`: Christmas mode — snow round the home, its walls lit, the trees and garlands on.
-  const state = { lights: {}, acs: {}, cameras: {}, vacuums: {}, tvs: {}, scene: null, festive: false };
+  const state = { lights: {}, acs: {}, covers: {}, cameras: {}, vacuums: {}, tvs: {}, scene: null, festive: false };
   for (const l of config.lights) state.lights[l.id] = defaultLight(l);
   for (const a of config.acs) state.acs[a.id] = defaultAC(a, config.outdoorTemp);
+  for (const c of coverCfg.values()) state.covers[c.id] = defaultCover();
   for (const c of cameraCfg.values()) state.cameras[c.id] = defaultCamera();
   for (const v of vacuumCfg.values()) state.vacuums[v.id] = defaultVacuum();
   for (const v of tvCfg.values()) state.tvs[v.id] = defaultTV();
@@ -148,6 +154,7 @@ export function createStore(config, { timers = true } = {}) {
     if (saved && saved.home === config.name) {
       for (const [id, s] of Object.entries(saved.lights || {})) if (state.lights[id]) Object.assign(state.lights[id], s);
       for (const [id, s] of Object.entries(saved.acs || {})) if (state.acs[id]) Object.assign(state.acs[id], s);
+      for (const [id, s] of Object.entries(saved.covers || {})) if (state.covers[id]) Object.assign(state.covers[id], s);
       for (const [id, f] of Object.entries(saved.features || {})) if (state.acs[id]) features[id] = f;
       for (const [id, s] of Object.entries(saved.cameras || {})) if (state.cameras[id]) Object.assign(state.cameras[id], s);
       for (const [id, f] of Object.entries(saved.cameraFeatures || {})) if (state.cameras[id]) cameraFeatures[id] = f;
@@ -193,12 +200,12 @@ export function createStore(config, { timers = true } = {}) {
   // One command per device is in flight at a time. Whatever changes meanwhile is merged
   // into a single follow-up, so dragging a slider costs a couple of requests (or infrared
   // key presses) instead of dozens. A change the device refuses is rolled back.
-  const COOL_DOWN = { light: 300, ac: 900, camera: 600, vacuum: 800, tv: 400 };
+  const COOL_DOWN = { light: 300, ac: 900, cover: 700, camera: 600, vacuum: 800, tv: 400 };
   // What the other views of this home are told (and adopt).
-  const shared = () => ({ lights: state.lights, acs: state.acs, cameras: state.cameras, vacuums: state.vacuums, tvs: state.tvs, scene: state.scene, festive: state.festive });
+  const shared = () => ({ lights: state.lights, acs: state.acs, covers: state.covers, cameras: state.cameras, vacuums: state.vacuums, tvs: state.tvs, scene: state.scene, festive: state.festive });
   const outbox = new Map();
 
-  const slotOf = (kind, id) => ({ light: state.lights, camera: state.cameras, vacuum: state.vacuums, tv: state.tvs }[kind] || state.acs)[id];
+  const slotOf = (kind, id) => ({ light: state.lights, cover: state.covers, camera: state.cameras, vacuum: state.vacuums, tv: state.tvs }[kind] || state.acs)[id];
 
   function transmit(kind, id, patch) {
     if (!isNative) return Promise.resolve();
@@ -301,6 +308,30 @@ export function createStore(config, { timers = true } = {}) {
     Object.assign(cur, clean);
     const { roomTemp, idle, timerEnd, ...sendable } = diff;
     if (!remote && Object.keys(sendable).length) dispatch('ac', id, sendable, before);
+    return true;
+  }
+
+  // A curtain linked to a platform (Home Assistant, Mijia) is told about a change.
+  const coverCommands = (id) => Boolean(coverCfg.get(id)?.link?.id || coverCfg.get(id)?.tuya?.deviceId);
+
+  function writeCover(id, patch, { remote = false } = {}) {
+    const cur = state.covers[id];
+    if (!cur) return false;
+    const clean = {};
+    if ('position' in patch) {
+      clean.position = clamp(Number(patch.position) || 0, 0, 1);
+      clean.on = clean.position > 0.02;
+    } else if ('on' in patch) {
+      clean.on = Boolean(patch.on);
+      clean.position = clean.on ? 1 : 0;
+    }
+    if ('online' in patch) clean.online = Boolean(patch.online);
+    const diff = Object.fromEntries(Object.entries(clean).filter(([k, v]) => cur[k] !== v));
+    if (!Object.keys(diff).length) return false;
+    const before = Object.fromEntries(Object.keys(diff).map((k) => [k, cur[k]]));
+    Object.assign(cur, clean);
+    const sendable = Object.fromEntries(Object.entries(diff).filter(([k]) => k === 'position' || k === 'on'));
+    if (!remote && coverCommands(id) && Object.keys(sendable).length) dispatch('cover', id, sendable, before);
     return true;
   }
 
@@ -728,6 +759,20 @@ export function createStore(config, { timers = true } = {}) {
       if (writeAC(id, patch)) { emit({ type: 'ac', id }); if (state.acs[id].on !== wasOn) noticeMotion('ac', id); }
     },
 
+    /* ---------- curtains ---------- */
+
+    coverCfg,
+
+    /** `on` opens the curtain fully, `position` (0..1) sets how far it is open. */
+    setCover(id, patch) {
+      if (writeCover(id, patch)) { state.scene = null; emit({ type: 'cover', id }); }
+    },
+
+    toggleCover(id) {
+      const c = state.covers[id];
+      if (c) store.setCover(id, { on: !c.on });
+    },
+
     /** Minutes until this AC's timer switches it off (rounded up), or 0 without one. */
     timerLeft(id, now = Date.now()) {
       const a = state.acs[id];
@@ -797,6 +842,7 @@ export function createStore(config, { timers = true } = {}) {
       let any = false;
       for (const [id, s] of Object.entries(other.lights || {})) any = writeLight(id, s, { remote: true }) || any;
       for (const [id, s] of Object.entries(other.acs || {})) any = writeAC(id, s, { remote: true }) || any;
+      for (const [id, s] of Object.entries(other.covers || {})) any = writeCover(id, s, { remote: true }) || any;
       for (const [id, s] of Object.entries(other.cameras || {})) any = writeCamera(id, s, { remote: true }) || any;
       for (const [id, s] of Object.entries(other.tvs || {})) any = writeTV(id, s, { remote: true }) || any;
       // Another view's vacuums are copied as they are, job and all (writeVacuum would restart a job).
@@ -814,6 +860,7 @@ export function createStore(config, { timers = true } = {}) {
       let any = false;
       for (const [id, patch] of Object.entries(update.lights || {})) any = writeLight(id, patch, { remote: true }) || any;
       for (const [id, patch] of Object.entries(update.acs || {})) any = writeAC(id, patch, { remote: true }) || any;
+      for (const [id, patch] of Object.entries(update.covers || {})) any = writeCover(id, patch, { remote: true }) || any;
       for (const [id, patch] of Object.entries(update.cameras || {})) any = writeCamera(id, patch, { remote: true }) || any;
       for (const [id, patch] of Object.entries(update.vacuums || {})) any = writeVacuum(id, patch, { remote: true }) || any;
       for (const [id, patch] of Object.entries(update.tvs || {})) {

@@ -19,6 +19,7 @@ import dev.housecontrol.android.core.ServiceDiscovery
 import dev.housecontrol.android.core.jsonOf
 import dev.housecontrol.android.core.readable
 import dev.housecontrol.android.core.string
+import dev.housecontrol.android.mijia.MijiaFailure
 import dev.housecontrol.android.sync.SyncClient
 import dev.housecontrol.android.sync.SyncPairing
 import dev.housecontrol.android.sync.SyncState
@@ -433,6 +434,63 @@ class AppModel(private val context: Context) {
                 try {
                     if (pairHue(message.optString("host"), message.string("bridgeId"), message.string("name"))) reply(hub.servicesInfo)
                     else reply(jsonOf("waiting" to true))
+                } catch (error: Exception) {
+                    reply(jsonOf("error" to error.readable))
+                }
+            }
+            "mijia.connect" -> scope.launch {
+                try {
+                    val client = hub.mijia.client
+                    client.login(
+                        message.optString("account"), message.optString("password"),
+                        message.optString("region", "cn"), message.string("icode"),
+                    )
+                    connectionsChanged()
+                    reply(hub.servicesInfo)
+                } catch (error: MijiaFailure) {
+                    val r = JSONObject()
+                    when (error.kind) {
+                        "captcha" -> r.put("captcha", error.extra?.optString("captcha"))
+                        "verify" -> r.put("verify", error.extra?.optJSONArray("verify"))
+                        else -> r.put("error", error.message)
+                    }
+                    reply(r)
+                } catch (error: Exception) {
+                    reply(jsonOf("error" to error.readable))
+                }
+            }
+            "mijia.captcha" -> scope.launch {
+                try {
+                    reply(jsonOf("image" to hub.mijia.client.captcha(message.optString("path"))))
+                } catch (error: Exception) {
+                    reply(jsonOf("error" to error.readable))
+                }
+            }
+            "mijia.verify.send" -> scope.launch {
+                try {
+                    hub.mijia.client.sendVerifyCode(message.string("captcha"))
+                    reply(jsonOf("ok" to true))
+                } catch (error: MijiaFailure) {
+                    val r = JSONObject()
+                    if (error.kind == "captcha") r.put("captcha", error.extra?.optString("captcha"))
+                    else r.put("error", error.message)
+                    reply(r)
+                } catch (error: Exception) {
+                    reply(jsonOf("error" to error.readable))
+                }
+            }
+            "mijia.verify.code" -> scope.launch {
+                try {
+                    hub.mijia.client.verifyCode(message.optString("code"))
+                    connectionsChanged()
+                    reply(hub.servicesInfo)
+                } catch (error: Exception) {
+                    reply(jsonOf("error" to error.readable))
+                }
+            }
+            "mijia.devices" -> scope.launch {
+                try {
+                    reply(jsonOf("devices" to JSONArray(hub.mijia.devices()), "errors" to JSONObject()))
                 } catch (error: Exception) {
                     reply(jsonOf("error" to error.readable))
                 }

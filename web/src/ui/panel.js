@@ -40,6 +40,14 @@ const SWATCHES = ['#ff5a4f', '#ff9a3c', '#ffd84a', '#5fe08a', '#42d6e8', '#4f8df
 const TEMP_GRADIENT = 'linear-gradient(90deg, #2f7df6 0%, #58b4f5 34%, #f3e2c0 62%, #f6a54a 82%, #f0762c 100%)';
 const DIM_GRADIENT = 'linear-gradient(90deg, #4a4f5e 0%, #b9a98c 45%, #ffe2b0 100%)';
 const KELVIN_GRADIENT = 'linear-gradient(90deg, #ff9438 0%, #ffbd7a 30%, #ffe2c2 62%, #dfe9ff 100%)';
+const COVER_GRADIENT = 'linear-gradient(90deg, #3a404c 0%, #9a8b7a 45%, #cfc2b2 100%)';
+const COVER_COLOR = '#cfc2b2';
+
+function coverStatus(s) {
+  if (s.position <= 0.02) return t('Closed');
+  if (s.position >= 0.98) return t('Fully open');
+  return t('{percent}% open', { percent: formatNumber(Math.round(s.position * 100)) });
+}
 
 const NAVY = new THREE.Color('#17274f');
 const tmp = new THREE.Color();
@@ -310,8 +318,29 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
     };
   }
 
+  function coverTile(cfg) {
+    const sub = h('div.tile-sub');
+    const el = h('div.tile.cover', { role: 'button', tabindex: 0, 'aria-label': cfg.name, onclick: () => openSheet({ kind: 'cover', id: cfg.id }) },
+      h('div.bubble', icon('blinds', 19)),
+      h('div.tile-text', h('div.tile-name', cfg.name), sub),
+      h('button.mini-power', { 'aria-label': t('{name} open / close', { name: cfg.name }), onclick: (e) => { e.stopPropagation(); haptic('medium'); store.toggleCover(cfg.id); } }, icon('power', 16, 2.2)));
+    el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') openSheet({ kind: 'cover', id: cfg.id }); });
+    return {
+      el, cfg, kind: 'cover',
+      update() {
+        const s = state.covers[cfg.id];
+        el.classList.toggle('on', s.on);
+        el.style.setProperty('--c', COVER_COLOR);
+        el.style.setProperty('--level', s.on ? String(s.position) : '0');
+        const status = coverStatus(s);
+        sub.textContent = ui.room === 'all' && !isPhone ? `${status} · ${roomName.get(cfg.room)}` : status;
+      },
+    };
+  }
+
   const feeds = createCameraFeeds(store, () => world);
   for (const cfg of config.acs) tiles.set(cfg.id, acTile(cfg));
+  for (const cfg of config.covers || []) tiles.set(cfg.id, coverTile(cfg));
   for (const cfg of config.cameras) {
     tiles.set(cfg.id, cameraTile({
       store, feeds, cfg,
@@ -356,6 +385,7 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
         if (!devices.length) continue;
         if (ui.room === 'all') nodes.push(h('div.group-label', room.name));
         devices.filter((t) => t.kind === 'ac').forEach(add);
+        devices.filter((t) => t.kind === 'cover').forEach(add);
         devices.filter((t) => t.kind === 'camera').forEach(add);
         devices.filter((t) => t.kind === 'tv').forEach(add);
         devices.filter((t) => t.kind === 'vacuum').forEach(add);
@@ -379,6 +409,7 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
     sheetView?.dispose?.();
     ui.sheet = target;
     sheetView = target.kind === 'ac' ? acSheet(target.id)
+      : target.kind === 'cover' ? coverSheet(target.id)
       : target.kind === 'tv' ? tvSheet({ store, id: target.id, head: sheetHead, toast: (text) => api.toast(text) })
       : target.kind === 'vacuum' ? vacuumSheet({ store, id: target.id, head: sheetHead, clip, toast: (text) => api.toast(text) })
       : target.kind === 'camera' ? cameraSheet({ store, feeds, id: target.id, head: sheetHead, clip, roomName: roomName.get(store.cameraCfg.get(target.id).room), toast: (text) => api.toast(text) })
@@ -396,7 +427,7 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
     hideTooltip();
     update();
     fitSheet();
-    onFocus(target.kind === 'ac' || target.kind === 'camera' || target.kind === 'vacuum' || target.kind === 'tv' || store.lightCfg.get(target.id)?.festive ? target : { kind: 'room', id: store.lightCfg.get(target.id).room });
+    onFocus(target.kind === 'ac' || target.kind === 'cover' || target.kind === 'camera' || target.kind === 'vacuum' || target.kind === 'tv' || store.lightCfg.get(target.id)?.festive ? target : { kind: 'room', id: store.lightCfg.get(target.id)?.room });
   }
 
   function closeSheet() {
@@ -480,6 +511,44 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
         }
         num.textContent = value;
         shown = value;
+      },
+    };
+  }
+
+  function coverSheet(id) {
+    const cfg = store.coverCfg.get(id);
+    const cur = () => state.covers[id];
+    const set = (patch) => store.setCover(id, patch);
+    const sub = h('div.sheet-sub');
+    const powerBtn = h('button.round.power', { 'aria-label': t('Open / close'), onclick: () => { haptic('medium'); store.toggleCover(id); } }, icon('power', 21, 2.2));
+    const big = bigNumber('%');
+    const slider = createSlider({
+      min: 0, max: 100, value: Math.round(cur().position * 100), gradient: COVER_GRADIENT, detent: 25,
+      onInput: (v) => set({ position: v / 100 }),
+    });
+    const positions = [
+      [t('Closed'), 0],
+      [t('Half open'), 0.5],
+      [t('Fully open'), 1],
+    ].map(([label, value]) => h('button', { onclick: () => { haptic('light'); set({ position: value }); } }, label));
+    return {
+      nodes: [
+        sheetHead(cfg.name, sub, powerBtn),
+        h('div.readout', big.el),
+        h('div.slider-row',
+          h('button.round', { 'aria-label': t('Close'), onclick: () => { haptic('tick'); set({ position: 0 }); } }, icon('back', 18, 2.2)),
+          slider.el,
+          h('button.round', { 'aria-label': t('Open'), onclick: () => { haptic('tick'); set({ position: 1 }); } }, icon('next', 18, 2.2))),
+        h('div.positions', positions),
+        h('div.sheet-note', icon('blinds', 20), t('Drag the slider, or tap the curtain in the 3D view to open or close it.')),
+      ],
+      update() {
+        const s = cur();
+        powerBtn.classList.toggle('on', s.on);
+        sub.replaceChildren(roomName.get(cfg.room), ' · ', h('b', coverStatus(s)));
+        big.set(Math.round(s.position * 100), s.position <= 0.02);
+        slider.set(Math.round(s.position * 100));
+        positions.forEach((b, i) => b.classList.toggle('on', Math.abs(s.position - [0, 0.5, 1][i]) < 0.02));
       },
     };
   }
@@ -716,6 +785,10 @@ export function createPanel(root, config, store, { onFocus, onMenu }) {
       const cfg = store.cameraCfg.get(hit.id);
       const s = state.cameras[hit.id];
       name = cfg.name; status = s.on ? (s.record ? t('Recording') : tc('camera', 'Live')) : t('Privacy mode'); on = s.on; color = s.record ? '#ff4157' : '#4fa8ff';
+    } else if (hit.kind === 'cover') {
+      const cfg = store.coverCfg.get(hit.id);
+      const s = state.covers[hit.id];
+      name = cfg.name; status = coverStatus(s); on = s.on; color = COVER_COLOR;
     } else if (hit.kind === 'light') {
       const cfg = store.lightCfg.get(hit.id);
       const s = state.lights[hit.id];

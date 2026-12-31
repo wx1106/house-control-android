@@ -8,9 +8,10 @@ import { isNative, call } from '../bridge.js';
 import { SERVICES, linkOf, streamOf } from '../config.js';
 import { t, tn, lang, locale } from '../i18n.js';
 
-const ORDER = ['smartlife', 'homeassistant', 'hue', 'homebridge', 'roborock', 'tv', 'homekit'];
+const ORDER = ['smartlife', 'mijia', 'homeassistant', 'hue', 'homebridge', 'roborock', 'tv', 'homekit'];
 const LOOK = {
   smartlife: { icon: 'plug', tint: '#ff7a3d', blurb: t('Tuya, Smart Life and the many brands built on them') },
+  mijia: { icon: 'plug', tint: '#ff6900', blurb: t('Xiaomi Mi Home account, control directly without Home Assistant') },
   homeassistant: { icon: 'homeassistant', tint: '#18bcf2', blurb: t('Everything it runs: Zigbee, Matter, Nest, Xiaomi, Sonoff…') },
   hue: { icon: 'bulb', tint: '#c38bff', blurb: t('A Hue Bridge on this network. No account needed') },
   homebridge: { icon: 'homebridge', tint: '#8f6bff', blurb: t('Every accessory its plugins bring: Govee, Xiaomi, Nest, Sonoff…') },
@@ -19,7 +20,7 @@ const LOOK = {
   homekit: { icon: 'home', tint: '#ffb340', blurb: t('HomeKit and Matter accessories, through your iPhone') },
 };
 const KIND_TITLES = {
-  light: t('Lights and plugs'), ac: t('Air conditioners'), camera: t('Cameras'), vacuum: t('Robot vacuums'), tv: t('TVs'), sensor: t('Temperature sensors'),
+  light: t('Lights and plugs'), ac: t('Air conditioners'), cover: t('Curtains'), camera: t('Cameras'), vacuum: t('Robot vacuums'), tv: t('TVs'), sensor: t('Temperature sensors'),
 };
 // What a lamp can do, as the note after linking one names it.
 const CAPABILITY_LABEL = { brightness: t('brightness'), temp: t('white temperature'), color: t('colour') };
@@ -93,7 +94,7 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
     if ((id === 'homebridge' && info.expired) || (id === 'roborock' && info.needsSignIn)) return t('Sign in again');
     const count = devicesOf(id).length;
     if (id === 'tv') return tn(info.tvs?.length || 0, '{n} TV paired', '{n} TVs paired');
-    const name = ['homeassistant', 'hue', 'homebridge'].includes(id) ? info.name : id === 'smartlife' ? info.account
+    const name = ['homeassistant', 'hue', 'homebridge'].includes(id) ? info.name : ['smartlife', 'mijia'].includes(id) ? info.account
       : id === 'roborock' ? info.nickname || info.email : '';
     return [name, state.devices ? tn(count, '{n} device', '{n} devices') : null].filter(Boolean).join(' · ') || t('Connected');
   }
@@ -125,7 +126,7 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
         : t('Connected, but no lamps, air conditioners or temperature sensors were found.'));
     }
     const used = usedBy();
-    const groups = ['light', 'ac', 'camera', 'vacuum', 'tv', 'sensor'].map((kind) => [kind, list.filter((d) => d.kind === kind)]).filter(([, l]) => l.length);
+    const groups = ['light', 'ac', 'cover', 'camera', 'vacuum', 'tv', 'sensor'].map((kind) => [kind, list.filter((d) => d.kind === kind)]).filter(([, l]) => l.length);
     return h('div.devices-list', groups.map(([kind, items]) => [
       h('h3', `${KIND_TITLES[kind]} · ${items.length}`),
       items.map((d) => h('div.device',
@@ -210,6 +211,156 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
         button,
         ha.error ? h('p.note.bad', ha.error) : null,
         h('p.note', t('The token stays on this Mac (and goes to the iPhones you paired, over their encrypted link). Lights, switches, climate devices and temperature sensors appear here.'))),
+    ];
+  }
+
+  /* ---------- Xiaomi Mi Home (米家) ---------- */
+
+  const mj = {
+    account: '', password: '', region: 'cn', icode: '', captcha: null, busy: false, error: null,
+    verify: null, channel: null, sent: false, code: '',
+  };
+  const MJ_REGIONS = [
+    ['cn', t('Mainland China')], ['de', t('Europe')], ['us', t('United States')],
+    ['sg', t('Singapore')], ['i2', t('India')], ['ru', t('Russia')],
+  ];
+
+  function mijiaPanel() {
+    const info = state.info.mijia || {};
+    if (info.connected) {
+      if (!state.devices && !state.loading) setTimeout(() => load(), 0);
+      return [connectedHeader('mijia', t('Account'), info.account,
+        [info.region, info.devices != null && tn(info.devices, '{n} device', '{n} devices')].filter(Boolean).join(' · ')),
+      deviceList('mijia')];
+    }
+    const account = h('input', { type: 'text', autocomplete: 'username', spellcheck: 'false',
+      placeholder: t('Mi account (phone / email / ID)'), value: mj.account });
+    const password = h('input', { type: 'password', autocomplete: 'current-password',
+      placeholder: t('Password (used once to sign in)'), value: mj.password });
+    const region = h('select', MJ_REGIONS.map(([value, name]) => h('option', { value }, name)));
+    region.value = mj.region;
+    const icode = h('input', { type: 'text', placeholder: t('Characters in the picture'), value: mj.icode });
+    const ready = () => isNative && !mj.busy && mj.account.trim() && mj.password;
+    const button = h('button.btn.primary.wide', { onclick: connect, disabled: !ready() },
+      mj.busy ? t('Connecting…') : mj.captcha ? t('Submit captcha') : t('Connect'));
+    account.addEventListener('input', () => { mj.account = account.value; button.disabled = !ready(); });
+    password.addEventListener('input', () => { mj.password = password.value; button.disabled = !ready(); });
+    region.addEventListener('change', () => { mj.region = region.value; });
+    icode.addEventListener('input', () => { mj.icode = icode.value; });
+
+    async function showCaptcha(path) {
+      try {
+        const r = await call('mijia.captcha', { path });
+        mj.captcha = r.image || null;
+        mj.error = mj.captcha ? null : t('Could not load the captcha image');
+      } catch (e) { mj.error = e.message; }
+    }
+
+    async function connect() {
+      mj.busy = true; mj.error = null; rerender();
+      try {
+        const r = await call('mijia.connect', {
+          account: mj.account.trim(), password: mj.password, region: mj.region,
+          icode: mj.icode.trim() || undefined,
+        });
+        if (r.captcha) await showCaptcha(r.captcha);
+        else if (r.verify) {
+          mj.verify = r.verify;
+          mj.channel = mj.channel && r.verify.some((v) => v.flag === mj.channel) ? mj.channel : r.verify[0].flag;
+          mj.sent = false; mj.code = ''; mj.icode = ''; mj.captcha = null;
+        } else {
+          state.info = r;
+          reset();
+          toast(t('Connected to {name}', { name: state.info.mijia?.account || '米家' }));
+          await load();
+        }
+      } catch (e) { mj.error = e.message; }
+      mj.busy = false;
+      rerender();
+    }
+
+    function reset() {
+      Object.assign(mj, { password: '', icode: '', captcha: null, verify: null, sent: false, code: '' });
+    }
+
+    const channelSelect = () => h('select', mj.verify.map((v) => h('option', { value: v.flag },
+      t('{title} ({hint})', { title: v.title, hint: { 4: t('to your phone'), 8: t('to your email') }[v.flag] || '' }))));
+
+    const codeInput = () => h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code',
+      placeholder: t('Verification code'), value: mj.code });
+
+    const icodeInput = () => h('input', { type: 'text', placeholder: t('Characters in the picture'), value: mj.icode });
+
+    const sendButton = () => h('button.btn.primary.wide', { onclick: sendCode, disabled: mj.busy },
+      mj.busy && !mj.sent ? t('Sending…') : mj.sent ? t('Send a new code') : t('Send code'));
+
+    const verifyButton = () => h('button.btn.primary.wide', { onclick: verify, disabled: !mj.code.trim() },
+      mj.busy && mj.sent ? t('Verifying…') : t('Verify and sign in'));
+
+    async function sendCode() {
+      mj.busy = true; mj.error = null; rerender();
+      try {
+        const r = await call('mijia.verify.send', { captcha: mj.icode.trim() || undefined });
+        if (r.captcha) await showCaptcha(r.captcha);
+        else {
+          mj.sent = true; mj.captcha = null; mj.icode = '';
+          toast(t('Verification code sent. Wait a moment before sending another: Xiaomi limits how often they go out.'));
+        }
+      } catch (e) { mj.error = e.message; }
+      mj.busy = false;
+      rerender();
+    }
+
+    async function verify() {
+      mj.busy = true; mj.error = null; rerender();
+      try {
+        state.info = await call('mijia.verify.code', { code: mj.code.trim() });
+        reset();
+        toast(t('Connected to {name}', { name: state.info.mijia?.account || '米家' }));
+        await load();
+      } catch (e) { mj.error = e.message; }
+      mj.busy = false;
+      rerender();
+    }
+
+    function verifyScreen() {
+      const select = channelSelect();
+      select.value = String(mj.channel);
+      select.addEventListener('change', () => { mj.channel = Number(select.value); mj.sent = false; rerender(); });
+      const go = verifyButton();
+      const code = codeInput();
+      code.addEventListener('input', () => { mj.code = code.value; go.disabled = !mj.code.trim(); });
+      const pic = icodeInput();
+      pic.addEventListener('input', () => { mj.icode = pic.value; });
+      const where = { 4: t('phone by SMS'), 8: t('email of your Mi account') }[mj.channel] || t('phone');
+      return section(t('Two-step verification'),
+        h('p.note', t('Xiaomi wants to confirm this sign-in is you. Pick a way to receive a code, enter it below; no browser needed. The code goes to your {where}.', { where })),
+        mj.verify.length > 1 ? h('label.field', h('span', t('Method')), select) : null,
+        mj.captcha ? h('label.field', h('span', t('Enter the captcha first')),
+          h('img.captcha', { src: mj.captcha, alt: t('Mi Home captcha') }), pic) : null,
+        sendButton(),
+        mj.sent ? h('label.field', h('span', t('Code you received')), code) : null,
+        mj.sent ? go : null,
+        mj.error ? h('p.note.bad', mj.error) : null,
+        h('p.note', t('Xiaomi limits how often codes can be sent: pressing “Send a new code” too soon may be refused. Wait a minute or two, or just enter the code you already got.')),
+        h('p.note', t('No code? Check spam / junk messages, try another method, or sign in once in the Mi Home app and come back.')));
+    }
+
+    return mj.verify ? [verifyScreen()] : [
+      section(t('Account'),
+        h('label.field', h('span', t('Mi account')), account),
+        h('label.field', h('span', t('Password')), password),
+        h('label.field', h('span', t('Server region')), region),
+        mj.captcha ? h('label.field', h('span', t('Captcha')),
+          h('img.captcha', { src: mj.captcha, alt: t('Mi Home captcha') }), icode) : null,
+        button,
+        mj.error ? h('p.note.bad', mj.error) : null,
+        h('p.note', t('Uses the Mi Home cloud API, independent of Home Assistant. Lights, air conditioners and curtains all work, including Bluetooth Mesh and Zigbee sub-devices behind a gateway; the trade-off is that it needs internet and commands go through Xiaomi’s servers.')),
+        h('p.note', t('The password is only used to sign in once and is never saved. What stays is a session token on this device, just like Smart Life.'))),
+      section(t('If it will not connect'),
+        h('p.note', t('No devices at all: the server region is probably wrong. Mi Home splits account data by data centre, so the wrong region shows 0 devices.')),
+        h('p.note', t('Asked for a captcha: the picture appears under the password field; fill it in and press Connect again. If a second verification is needed, the code is sent and entered right here, with no browser.')),
+        h('p.note', t('A light or AC is missing from the list: its model is not mapped to “light / AC / curtain” in MIoT-Spec. Check the model in the device details after connecting.'))),
     ];
   }
 
@@ -556,6 +707,7 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
 
   function detail(id, smartLifePanel) {
     if (id === 'smartlife') return smartLifePanel();
+    if (id === 'mijia') return mijiaPanel();
     if (id === 'homeassistant') return homeAssistant();
     if (id === 'hue') return hue();
     if (id === 'homebridge') return homebridge();
@@ -781,7 +933,7 @@ export function createConnections({ rerender, toast, usedBy, onOpen }) {
   /** "id → plan item name" for every device the plan links, to mark them in the lists. */
   function usedMap(doc) {
     const out = new Map();
-    for (const d of [...doc.lights, ...doc.acs, ...(doc.cameras || []), ...(doc.vacuums || []), ...(doc.tvs || [])]) {
+    for (const d of [...doc.lights, ...doc.acs, ...(doc.covers || []), ...(doc.cameras || []), ...(doc.vacuums || []), ...(doc.tvs || [])]) {
       const l = linkOf(d);
       if (l) out.set(`${l.service}|${l.id}`, d.name || d.id);
       if (d.sensor?.id) out.set(`${d.sensor.service}|${d.sensor.id}`, t('{name} · room', { name: d.name || d.id }));

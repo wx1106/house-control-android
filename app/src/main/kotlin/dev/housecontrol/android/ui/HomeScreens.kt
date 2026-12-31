@@ -100,6 +100,7 @@ fun NewHomeScreen(model: AppModel, close: () -> Unit) {
     var confirm by remember { mutableStateOf<Confirmation?>(null) }
     val templates = listOf(
         Triple<String?, String, String>(null, "One room", "Draw the rest yourself, or add your devices to it"),
+        Triple("myhome", "示例户型（中文）", "示例户型 · 8 个房间，含窗帘与中文设备名"),
         Triple("studio", "Studio layout", "3 rooms with furniture, to adapt"),
         Triple("home", "Apartment layout", "5 rooms with furniture, to adapt"),
         Triple("house", "House on two floors", "10 rooms and stairs, to adapt"),
@@ -118,7 +119,7 @@ fun NewHomeScreen(model: AppModel, close: () -> Unit) {
                         when (id) {
                             null -> R.drawable.lucide_square_dashed
                             "studio" -> R.drawable.lucide_layout_grid
-                            "house" -> R.drawable.lucide_house
+                            "myhome", "house" -> R.drawable.lucide_house
                             else -> R.drawable.lucide_building_2
                         },
                         title, detail, if (id == null) Palette.warm else Palette.accent, onClick = { template = id },

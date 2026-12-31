@@ -1,6 +1,7 @@
 package dev.housecontrol.android.core
 
 import dev.housecontrol.android.BuildConfig
+import dev.housecontrol.android.mijia.MijiaService
 import dev.housecontrol.android.smartlife.CloudLink
 import dev.housecontrol.android.smartlife.CommandRejection
 import dev.housecontrol.android.smartlife.SmartLifePlatform
@@ -29,8 +30,9 @@ class DeviceHub(
     val log = EventLog(directory)
     val homeAssistant = HomeAssistantService(secret("homeassistant"), scope)
     val hue = HueService(secret("hue"), scope)
+    val mijia = MijiaService(directory)
     /** The platforms other than Smart Life, by the id a plan's `link.service` uses. */
-    val services: List<DeviceService> = listOf(homeAssistant, hue)
+    val services: List<DeviceService> = listOf(homeAssistant, hue, mijia)
     private fun service(id: String) = services.firstOrNull { it.id == id }
     /** Smart Life when it is part of this build and signed in. */
     private val connectedCloud get() = cloud?.takeIf { it.isConnected }
@@ -92,7 +94,7 @@ class DeviceHub(
         val others = HashMap<String, Link>()
         val sensors = HashMap<String, Pair<String, String>>()
         if (plan != null) {
-            for ((kind, key) in listOf("light" to "lights", "ac" to "acs")) {
+            for ((kind, key) in listOf("light" to "lights", "ac" to "acs", "cover" to "covers")) {
                 for (device in plan.objects(key)) {
                     val id = device.string("id") ?: continue
                     val sensor = sensorLink(device.optJSONObject("sensor"))

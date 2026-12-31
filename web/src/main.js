@@ -88,6 +88,7 @@ async function boot() {
       onPick(target) {
         if (!target) return;
         if (target.kind === 'light') { haptic('light'); store.toggleLight(target.id); }
+        else if (target.kind === 'cover') { haptic('medium'); store.toggleCover(target.id); }
         else if (['ac', 'camera', 'vacuum', 'tv'].includes(target.kind)) panel.openSheet(target);
         else if (target.kind === 'room') panel.selectRoom(target.id);
       },
@@ -176,6 +177,7 @@ async function boot() {
   };
   incoming.openDevice = (id) => {
     if (store.acCfg.has(id)) panel.openSheet({ kind: 'ac', id });
+    else if (store.coverCfg.has(id)) panel.openSheet({ kind: 'cover', id });
     else if (store.cameraCfg.has(id)) panel.openSheet({ kind: 'camera', id });
     else if (store.vacuumCfg.has(id)) panel.openSheet({ kind: 'vacuum', id });
     else if (store.tvCfg.has(id)) panel.openSheet({ kind: 'tv', id });
@@ -262,6 +264,7 @@ async function boot() {
 
   const opened = window.__HOUSE_BOOT__?.openDevice || new URLSearchParams(location.search).get('device');
   if (store.acCfg.has(opened)) panel.openSheet({ kind: 'ac', id: opened });
+  else if (store.coverCfg.has(opened)) panel.openSheet({ kind: 'cover', id: opened });
   else if (store.cameraCfg.has(opened)) panel.openSheet({ kind: 'camera', id: opened });
   else if (store.vacuumCfg.has(opened)) panel.openSheet({ kind: 'vacuum', id: opened });
   else if (store.tvCfg.has(opened)) panel.openSheet({ kind: 'tv', id: opened });

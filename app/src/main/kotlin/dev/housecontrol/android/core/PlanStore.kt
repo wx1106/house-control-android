@@ -13,14 +13,14 @@ class PlanStore(val directory: File) {
     val customPlanFile = File(directory, "plan.json")
     private val settingsFile = File(directory, "settings.json")
 
-    /** "home" / "studio" / "house" for the bundled demos, or "custom" for plan.json. */
-    var activePlan = "home"
+    /** "myhome" / "home" / "studio" / "house" for the bundled demos, or "custom" for plan.json. */
+    var activePlan = "myhome"
         private set
 
     init {
         directory.mkdirs()
         runCatching { JSONObject(settingsFile.readText()).string("plan") }.getOrNull()?.let { activePlan = it }
-        if (activePlan !in BUNDLED && !(activePlan == "custom" && customPlan() != null)) activePlan = "home"
+        if (activePlan !in BUNDLED && !(activePlan == "custom" && customPlan() != null)) activePlan = "myhome"
     }
 
     fun customPlan(): JSONObject? = runCatching { JSONObject(customPlanFile.readText()) }.getOrNull()
@@ -110,7 +110,7 @@ class PlanStore(val directory: File) {
     }
 
     companion object {
-        val BUNDLED = listOf("home", "studio", "house")
+        val BUNDLED = listOf("myhome", "home", "studio", "house")
 
         /** How many earlier homes are kept; the oldest go first. */
         const val EARLIER_LIMIT = 40

@@ -29,6 +29,7 @@ export const isLinked = (d) => Boolean(linkOf(d) || streamOf(d));
 /** The platforms House Control can link to, in the order the editor lists them. */
 export const SERVICES = {
   smartlife: { name: 'Smart Life', short: 'Smart Life' },
+  mijia: { name: '米家', short: '米家' },
   homeassistant: { name: 'Home Assistant', short: 'Home Assistant' },
   hue: { name: 'Philips Hue', short: 'Hue' },
   homebridge: { name: 'Homebridge', short: 'Homebridge' },
@@ -133,13 +134,13 @@ export function levelsOf(raw) {
 // The demo homes that come with the app (web/public/plans) are written in English. Shown in
 // another language their names are too (tc('demo', …), keys taken from those files by
 // tools/l10n/web-keys.mjs); a person's own plan ("custom") is never translated.
-export const DEMO_PLANS = ['home', 'studio', 'house'];
+export const DEMO_PLANS = ['home', 'studio', 'house', 'myhome'];
 
 function translateDemo(raw) {
   const plan = structuredClone(raw);
   const name = (item) => { if (item && typeof item.name === 'string') item.name = tc('demo', item.name); }; // l10n-dynamic
   name(plan);
-  for (const key of ['levels', 'rooms', 'lights', 'acs', 'cameras', 'vacuums', 'tvs', 'scenes']) if (Array.isArray(plan[key])) plan[key].forEach(name);
+  for (const key of ['levels', 'rooms', 'lights', 'acs', 'covers', 'cameras', 'vacuums', 'tvs', 'scenes']) if (Array.isArray(plan[key])) plan[key].forEach(name);
   return plan;
 }
 
@@ -255,6 +256,26 @@ export function normalize(raw) {
     return { ...a, name: a.name || a.id, y: a.y ?? 2.2, min: a.min ?? 16, max: a.max ?? 30, level: roomLevel.get(a.room) };
   });
 
+  // A curtain spans a wall segment, given by `from` and `to` like an opening. Its `position`
+  // (0 = closed, 1 = open) is state, not plan data; `link` connects it to a real cover device.
+  const covers = (raw.covers || []).map((c) => {
+    unique(c.id, t('A curtain is missing an "id"'));
+    need(roomIds.has(c.room), t('Curtain "{id}" refers to unknown room "{room}"', { id: c.id, room: c.room }));
+    need(isPoint(c.from) && isPoint(c.to), t('Curtain "{id}" needs "from" and "to" points', { id: c.id }));
+    need(c.from[0] === c.to[0] || c.from[1] === c.to[1], t('Curtain "{id}" must be axis-aligned', { id: c.id }));
+    const length = Math.abs(c.to[0] - c.from[0]) + Math.abs(c.to[1] - c.from[1]);
+    need(length > 0.3, t('Curtain "{id}" is too narrow ({length} m)', { id: c.id, length: length.toFixed(2) }));
+    return {
+      ...c,
+      name: c.name || c.id,
+      sill: c.sill ?? 0.1,
+      top: c.top ?? 2.3,
+      color: c.color || null,
+      sheer: c.sheer ?? null,
+      level: roomLevel.get(c.room),
+    };
+  });
+
   // A camera hangs high on a wall of its room, looking into it: `aim` turns it left (+) or
   // right (−) of straight ahead, `tilt` is how far it looks down, both in degrees. One that
   // is not linked to a real camera is a demo camera: it shows the 3D model from where it hangs.
@@ -343,6 +364,7 @@ export function normalize(raw) {
     furniture,
     lights,
     acs,
+    covers,
     cameras,
     vacuums,
     tvs,

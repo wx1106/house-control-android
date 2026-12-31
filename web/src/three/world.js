@@ -8,6 +8,7 @@ import { buildHouse } from './house.js';
 import { buildFurniture } from './furniture.js';
 import { LightUnit } from './lights.js';
 import { ACUnit } from './ac.js';
+import { CoverUnit } from './cover.js';
 import { CameraUnit, verticalFov } from './camera.js';
 import { festiveUnit } from './festive.js';
 import { createChristmas } from './christmas.js';
@@ -113,6 +114,12 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
     acs.set(cfg.id, unit);
     floors.get(cfg.level).group.add(unit.group);
   }
+  const covers = new Map();
+  for (const cfg of config.covers || []) {
+    const unit = new CoverUnit(cfg, config.rooms.find((r) => r.id === cfg.room));
+    covers.set(cfg.id, unit);
+    floors.get(cfg.level).group.add(unit.group);
+  }
   const cameras = new Map();
   for (const cfg of config.cameras || []) {
     const unit = new CameraUnit(cfg);
@@ -147,8 +154,9 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
   // The floors above the one on show are lifted off; the ones under it stay, unlit, as its base.
   function showLevel() {
     for (const [id, { group }] of floors) group.visible = levelById.get(id).elevation <= level.elevation;
-    for (const unit of [...lights.values(), ...acs.values(), ...cameras.values(), ...vacuums.values(), ...tvs.values()]) unit.group.visible = unit.cfg.level === level.id;
+    for (const unit of [...lights.values(), ...acs.values(), ...covers.values(), ...cameras.values(), ...vacuums.values(), ...tvs.values()]) unit.group.visible = unit.cfg.level === level.id;
     hitTargets = [
+      ...[...covers.values()].filter((u) => u.group.visible).map((u) => u.hit),
       ...[...tvs.values()].filter((u) => u.group.visible).map((u) => u.hit),
       ...[...vacuums.values()].filter((u) => u.group.visible).map((u) => u.hit),
       ...[...lights.values()].filter((u) => u.group.visible).map((u) => u.hit),
@@ -393,6 +401,7 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
       unit.apply(store.state.lights[id], { ...opts, delay: opts.stagger ? 0.25 + i++ * 0.06 : 0 });
     }
     for (const [id, unit] of acs) unit.apply(store.state.acs[id], opts);
+    for (const [id, unit] of covers) unit.apply(store.state.covers[id], opts);
     for (const [id, unit] of cameras) unit.apply(store.state.cameras[id], opts);
     for (const [id, unit] of vacuums) unit.apply(vacuumState(id), opts);
     for (const [id, unit] of tvs) unit.apply(store.state.tvs[id], opts);
@@ -414,6 +423,7 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
     }
     else if (change.type === 'light') lights.get(change.id).apply(store.state.lights[change.id]);
     else if (change.type === 'ac') acs.get(change.id).apply(store.state.acs[change.id]);
+    else if (change.type === 'cover') covers.get(change.id)?.apply(store.state.covers[change.id]);
     else syncAll();
     wake();
   });
@@ -437,8 +447,8 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
   }
 
   function unitOf(t) {
-    return t?.kind === 'light' ? lights.get(t.id) : t?.kind === 'ac' ? acs.get(t.id) : t?.kind === 'camera' ? cameras.get(t.id)
-      : t?.kind === 'vacuum' ? vacuums.get(t.id) : t?.kind === 'tv' ? tvs.get(t.id) : null;
+    return t?.kind === 'light' ? lights.get(t.id) : t?.kind === 'ac' ? acs.get(t.id) : t?.kind === 'cover' ? covers.get(t.id)
+      : t?.kind === 'camera' ? cameras.get(t.id) : t?.kind === 'vacuum' ? vacuums.get(t.id) : t?.kind === 'tv' ? tvs.get(t.id) : null;
   }
 
   function screenAnchor(t) {
@@ -630,6 +640,7 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
     active = updateWalls(dt) || active;
     for (const unit of lights.values()) active = unit.update(dt) || active;
     for (const unit of acs.values()) active = unit.update(dt) || active;
+    for (const unit of covers.values()) if (unit.group.visible) active = unit.update(dt) || active;
     for (const unit of cameras.values()) active = unit.update(dt) || active;
     for (const unit of vacuums.values()) if (unit.group.visible) active = unit.update(dt) || active;
     // A TV that plays is ambient, like a twinkling tree; one fading in or out is a real change.
@@ -736,6 +747,7 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
   const world = {
     lights,
     acs,
+    covers,
     cameras,
     vacuums,
     tvs,
@@ -843,6 +855,7 @@ export function createWorld(canvas, config, store, { onHover, onPick, onLevel = 
         updateWalls(0.05);
         for (const unit of lights.values()) unit.update(0.05);
         for (const unit of acs.values()) unit.update(0.05);
+        for (const unit of covers.values()) unit.update(0.05);
         for (const unit of cameras.values()) unit.update(0.05);
         for (const unit of vacuums.values()) unit.update(0.05);
         for (const unit of tvs.values()) unit.update(0.05);

@@ -807,6 +807,12 @@ html.ios .sheet > * { flex-shrink: 0; }
 .swatch.selected { border-color: #fff; box-shadow: 0 6px 18px -4px var(--sw); }
 
 .sheet-note { margin-top: auto; padding: 12px 14px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); font-size: 12px; line-height: 1.45; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+.tile.cover .tile-level { opacity: 0.9; }
+.positions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.positions button { height: 46px; font: inherit; color: var(--muted); background: var(--glass); border: 1px solid var(--line); border-radius: 14px; font-size: 12.5px; font-weight: 600; transition: background 200ms, color 200ms, transform 260ms var(--spring); }
+@media (hover: hover) { .positions button:hover { background: var(--glass-hi); color: var(--text); } }
+.positions button:active { transform: scale(0.96); }
+.positions button.on { color: var(--text); background: #3d8bff42; border-color: #3d8bff75; }
 
 /* ---------- iPhone ---------- */
 /* The same panel fills the whole screen: no card, no notch, safe areas respected,

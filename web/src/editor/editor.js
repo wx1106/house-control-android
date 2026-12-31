@@ -23,9 +23,9 @@ const sv = (tag, attrs = {}, ...kids) => {
   return el;
 };
 
-const KEYS = { room: 'rooms', light: 'lights', ac: 'acs', camera: 'cameras', vacuum: 'vacuums', tv: 'tvs', furniture: 'furniture', opening: 'openings', scene: 'scenes' };
-const TITLES = { room: t('Rooms'), light: t('Lights'), ac: t('Air conditioners'), camera: t('Cameras'), vacuum: t('Robot vacuums'), tv: t('TVs'), furniture: t('Furniture'), opening: t('Doors & windows'), scene: t('Scenes') };
-const ADD_TITLES = { room: t('Add a room'), light: t('Add a lamp'), ac: t('Add an air conditioner'), camera: t('Add a camera'), vacuum: t('Add a robot vacuum'), tv: t('Add a TV'), furniture: t('Add furniture'), opening: t('Add a door'), scene: t('Add a scene') };
+const KEYS = { room: 'rooms', light: 'lights', ac: 'acs', cover: 'covers', camera: 'cameras', vacuum: 'vacuums', tv: 'tvs', furniture: 'furniture', opening: 'openings', scene: 'scenes' };
+const TITLES = { room: t('Rooms'), light: t('Lights'), ac: t('Air conditioners'), cover: t('Curtains'), camera: t('Cameras'), vacuum: t('Robot vacuums'), tv: t('TVs'), furniture: t('Furniture'), opening: t('Doors & windows'), scene: t('Scenes') };
+const ADD_TITLES = { room: t('Add a room'), light: t('Add a lamp'), ac: t('Add an air conditioner'), cover: t('Add a curtain'), camera: t('Add a camera'), vacuum: t('Add a robot vacuum'), tv: t('Add a TV'), furniture: t('Add furniture'), opening: t('Add a door'), scene: t('Add a scene') };
 const FLOOR_FILL = { oak: '#4a3d2e', walnut: '#3c2f28', tile: '#39424b', stone: '#30353c' };
 const WALLS = ['north', 'east', 'south', 'west'];
 // Names a new floor gets (written into the plan, in the language of the person adding it).
@@ -241,7 +241,7 @@ export async function bootEditor(root) {
   const levelRooms = (id = level) => doc.rooms.filter((r) => (r.level ?? firstLevel()) === id);
   // The floor an item is on; null for a scene, which is for the whole home.
   function levelOf(kind, item) {
-    if (kind === 'light' || kind === 'ac' || kind === 'camera' || kind === 'vacuum' || kind === 'tv') return roomLevel(item.room);
+    if (kind === 'light' || kind === 'ac' || kind === 'cover' || kind === 'camera' || kind === 'vacuum' || kind === 'tv') return roomLevel(item.room);
     if (kind === 'room' || kind === 'furniture' || kind === 'opening') return item.level ?? firstLevel();
     return null;
   }
@@ -488,6 +488,7 @@ export async function bootEditor(root) {
       ['tree', 'tree', t('Tree'), () => add('light', { festive: 'tree' }), t('Add a Christmas tree')],
       ['garland', 'garland', t('Garland'), () => add('light', { festive: 'garland' }), t('Add a garland')],
       ['ac', 'ac', t('Air conditioner'), () => add('ac'), t('Add an air conditioner')],
+      ['cover', 'blinds', t('Curtain'), () => add('cover'), t('Add a curtain')],
       ['camera', 'cctv', t('Camera'), () => add('camera'), t('Add a camera')],
       ['vacuum', 'vacuum', t('Vacuum'), () => add('vacuum'), t('Add a robot vacuum')],
       ['tv', 'tv', t('TV'), () => add('tv'), t('Add a TV')],
@@ -510,13 +511,14 @@ export async function bootEditor(root) {
   function validate() {
     try {
       valid = normalize(structuredClone(doc));
-      const linked = [...doc.lights, ...doc.acs, ...doc.cameras, ...doc.vacuums, ...doc.tvs].filter(isLinked).length;
+      const linked = [...doc.lights, ...doc.acs, ...(doc.covers || []), ...doc.cameras, ...doc.vacuums, ...doc.tvs].filter(isLinked).length;
       status.className = 'status';
       const parts = [
         levelList().length > 1 ? tn(levelList().length, '{n} floor', '{n} floors') : null,
         tn(doc.rooms.length, '{n} room', '{n} rooms'),
         tn(doc.lights.length, '{n} light', '{n} lights'),
         tn(doc.acs.length, '{n} AC', '{n} ACs'),
+        (doc.covers || []).length ? tn(doc.covers.length, '{n} curtain', '{n} curtains') : null,
         doc.cameras.length ? tn(doc.cameras.length, '{n} camera', '{n} cameras') : null,
         doc.vacuums.length ? tn(doc.vacuums.length, '{n} vacuum', '{n} vacuums') : null,
         doc.tvs.length ? tn(doc.tvs.length, '{n} TV', '{n} TVs') : null,
@@ -533,13 +535,14 @@ export async function bootEditor(root) {
   }
 
   function previewStore(cfg) {
-    const state = { lights: {}, acs: {}, cameras: {}, vacuums: {}, tvs: {}, festive: false };
+    const state = { lights: {}, acs: {}, covers: {}, cameras: {}, vacuums: {}, tvs: {}, festive: false };
     for (const v of cfg.tvs || []) state.tvs[v.id] = { on: previewLights, app: null, playing: null, online: true };
     for (const l of cfg.lights) {
       state.lights[l.id] = { on: previewLights, brightness: 0.85, temp: 3200, color: l.color || null, palette: l.festive?.lights, effect: l.festive?.effect };
     }
     for (const v of cfg.vacuums) state.vacuums[v.id] = { status: 'docked', battery: 100, mop: 'off', job: null, online: true };
     for (const a of cfg.acs) state.acs[a.id] = { on: previewLights, mode: 'cool', fan: 'auto', swing: 'swing', sleep: false, target: 23 };
+    for (const c of cfg.covers || []) state.covers[c.id] = { on: true, position: 1 };
     for (const c of cfg.cameras) state.cameras[c.id] = { on: true, record: false, led: true, online: true, pan: 0, tiltBy: 0 };
     return { state, on: () => () => {}, isDemoVacuum: () => true };
   }
@@ -585,6 +588,7 @@ export async function bootEditor(root) {
       const look = item.tree ? t('Christmas tree') : item.garland ? t('Garland') : item.outlet ? t('Outlet') : label(LIGHT_LABEL, item.type);
       return [item.name || item.id, `${roomName(item.room)} · ${look}`];
     }
+    if (kind === 'cover') return [item.name || item.id, `${roomName(item.room)} · ${t('Curtain')}`];
     if (kind === 'ac' || kind === 'camera') return [item.name || item.id, `${roomName(item.room)} · ${label(WALL_LABEL, item.wall)}`];
     if (kind === 'vacuum' || kind === 'tv') return [item.name || item.id, `${roomName(item.room)} · ${isLinked(item) ? t('Linked') : t('Demo')}`];
     if (kind === 'furniture') return [label(FURNITURE_LABEL, item.type), roomName(roomAt(item.pos)?.id) || '—'];
@@ -634,7 +638,7 @@ export async function bootEditor(root) {
   }
 
   function uniqueId(base) {
-    const ids = new Set([...doc.rooms, ...doc.lights, ...doc.acs, ...doc.cameras, ...doc.vacuums, ...doc.tvs, ...doc.scenes].map((x) => x.id));
+    const ids = new Set([...doc.rooms, ...doc.lights, ...doc.acs, ...(doc.covers || []), ...doc.cameras, ...doc.vacuums, ...doc.tvs, ...doc.scenes].map((x) => x.id));
     if (!ids.has(base)) return base;
     for (let i = 2; ; i++) if (!ids.has(`${base}${i}`)) return `${base}${i}`;
   }
@@ -675,6 +679,13 @@ export async function bootEditor(root) {
       } else {
         list.push({ id: uniqueId(`${room.id}.light`), name: t('New light'), room: room.id, type: 'ceiling', pos: freeSpot(room, center), capabilities: [] });
       }
+    } else if (kind === 'cover') {
+      if (!room) return toast(t('Add a room first'), true);
+      const [x, z, w] = room.rect;
+      const half = Math.min(1, Math.max(0.35, w / 2 - 0.3));
+      doc.covers ||= [];
+      list.push({ id: uniqueId(`${room.id}.curtain`), name: t('Curtain'), room: room.id,
+        from: [fix(center[0] - half), fix(z)], to: [fix(center[0] + half), fix(z)], top: 2.3, sill: 0.1 });
     } else if (kind === 'ac') {
       if (!room) return toast(t('Add a room first'), true);
       list.push({ id: uniqueId(`${room.id}.ac`), name: t('{room} AC', { room: room.name }), room: room.id, wall: 'north', pos: [center[0], room.rect[1]], y: 2.2 });
@@ -733,8 +744,9 @@ export async function bootEditor(root) {
       copy.id = uniqueId(item.id);
       copy.name = `${item.name || item.id} 2`;
       copy.rect[0] = fix(item.rect[0] + item.rect[2]);
-    } else if (kind === 'light' || kind === 'ac' || kind === 'camera' || kind === 'vacuum' || kind === 'tv') {
+    } else if (kind === 'light' || kind === 'ac' || kind === 'cover' || kind === 'camera' || kind === 'vacuum' || kind === 'tv') {
       copy.id = uniqueId(item.id);
+      if (kind === 'cover') { copy.from = [...copy.from]; copy.to = [...copy.to]; }
       for (const key of ['tuya', 'link', 'sensor', 'stream']) delete copy[key];
       if (kind === 'ac' || kind === 'camera') {
         const along = item.wall === 'north' || item.wall === 'south' ? 0 : 1;
@@ -840,6 +852,7 @@ export async function bootEditor(root) {
     doc.rooms = doc.rooms.filter((r) => !ids.has(r.id));
     doc.lights = doc.lights.filter((l) => !ids.has(l.room));
     doc.acs = doc.acs.filter((a) => !ids.has(a.room));
+    if (Array.isArray(doc.covers)) doc.covers = doc.covers.filter((c) => !ids.has(c.room));
     doc.cameras = doc.cameras.filter((c) => !ids.has(c.room));
     doc.vacuums = doc.vacuums.filter((v) => !ids.has(v.room));
     doc.tvs = doc.tvs.filter((v) => !ids.has(v.room));
@@ -925,6 +938,13 @@ export async function bootEditor(root) {
         ...(stairs ? stairsMarks(w, d, 'p-stairs')
           // a tick marks the front of the piece
           : [sv('path', { d: `M${-w / 4} ${d / 2}H${w / 4}`, class: 'front' })])));
+    });
+
+    (doc.covers || []).forEach((c, i) => {
+      if (!here('cover', c)) return;
+      if (big) kids.push(sv('line', { class: 'p-hit', 'data-kind': 'cover', 'data-index': i, x1: c.from[0], y1: c.from[1], x2: c.to[0], y2: c.to[1] }));
+      kids.push(sv('line', { class: `p-open cover${isSel('cover', i) ? ' sel' : ''}`, 'data-kind': 'cover', 'data-index': i,
+        x1: c.from[0], y1: c.from[1], x2: c.to[0], y2: c.to[1] }));
     });
 
     doc.openings.forEach((o, i) => {
@@ -1041,12 +1061,12 @@ export async function bootEditor(root) {
           sv('circle', { cx, cy: cz, r: name.length === 2 ? r : r * 0.8, class: `p-handle ${name}`, ...attrs }));
       }
     }
-    const open = sel.kind === 'opening' && doc.openings[sel.index];
-    if (open && here('opening', open)) {
+    const open = sel.kind === 'opening' && doc.openings[sel.index] || sel.kind === 'cover' && doc.covers?.[sel.index];
+    if (open && here(sel.kind, open)) {
       const alongX = open.from[1] === open.to[1];
       for (const end of ['from', 'to']) {
         const [cx, cz] = open[end];
-        const attrs = { 'data-kind': 'oend', 'data-index': sel.index, 'data-handle': end };
+        const attrs = { 'data-kind': 'oend', 'data-kind-of': sel.kind, 'data-index': sel.index, 'data-handle': end };
         kids.push(sv('circle', { cx, cy: cz, r: reach, class: `hit grab ${alongX ? 'e' : 's'}`, ...attrs }),
           sv('circle', { cx, cy: cz, r: r * 0.85, class: `p-handle ${alongX ? 'e' : 's'}`, ...attrs }));
       }
@@ -1166,8 +1186,9 @@ export async function bootEditor(root) {
       return;
     }
     if (kind === 'oend') {
-      const o = doc.openings[index];
-      drag = { kind, index, start, handle, from: [...o.from], to: [...o.to] };
+      const ofKind = ev.target?.getAttribute?.('data-kind-of') || 'opening';
+      const o = doc[KEYS[ofKind]][index];
+      drag = { kind: 'oend', ofKind, index, start, handle, from: [...o.from], to: [...o.to] };
       return;
     }
     if (!isSel(kind, index)) select({ kind, index });
@@ -1187,8 +1208,9 @@ export async function bootEditor(root) {
         ...doc.furniture.filter((f) => Array.isArray(f.pos) && here('furniture', f) && inside(f.pos)).map((o) => ({ o, pos: [...o.pos] })),
       ];
       drag.openings = doc.openings.filter((o) => here('opening', o) && inside(o.from) && inside(o.to)).map((o) => ({ o, from: [...o.from], to: [...o.to] }));
+      drag.covers = (doc.covers || []).filter((c) => here('cover', c) && inside(c.from) && inside(c.to)).map((c) => ({ o: c, from: [...c.from], to: [...c.to] }));
       drag.lines = edgeLines(item);
-    } else if (kind === 'opening') {
+    } else if (kind === 'opening' || kind === 'cover') {
       drag.from = [...item.from];
       drag.to = [...item.to];
     } else {
@@ -1238,7 +1260,7 @@ export async function bootEditor(root) {
       if (hd.includes('s')) z1 = Math.max(edge(z + d + pz - drag.start[1], lines.zs, 'z'), z0 + MIN_ROOM);
       item.rect = [fix(x0), fix(z0), fix(x1 - x0), fix(z1 - z0)];
     } else if (drag.kind === 'oend') {
-      const o = doc.openings[drag.index];
+      const o = doc[KEYS[drag.ofKind || 'opening']][drag.index];
       const alongX = drag.from[1] === drag.to[1];
       const k = alongX ? 0 : 1;
       const other = drag.handle === 'from' ? drag.to : drag.from;
@@ -1261,12 +1283,12 @@ export async function bootEditor(root) {
       item.rect[0] = fix(x + mx);
       item.rect[1] = fix(z + mz);
       for (const r of drag.riders) r.o.pos = [fix(r.pos[0] + mx), fix(r.pos[1] + mz)];
-      for (const r of drag.openings) {
+      for (const r of [...(drag.openings || []), ...(drag.covers || [])]) {
         r.o.from = [fix(r.from[0] + mx), fix(r.from[1] + mz)];
         r.o.to = [fix(r.to[0] + mx), fix(r.to[1] + mz)];
       }
-    } else if (drag.kind === 'opening') {
-      const item = doc.openings[drag.index];
+    } else if (drag.kind === 'opening' || drag.kind === 'cover') {
+      const item = doc[KEYS[drag.kind]][drag.index];
       const len = Math.hypot(drag.to[0] - drag.from[0], drag.to[1] - drag.from[1]);
       const mid = [(drag.from[0] + drag.to[0]) / 2 + px - drag.start[0], (drag.from[1] + drag.to[1]) / 2 + pz - drag.start[1]];
       if (free) {
@@ -1639,6 +1661,18 @@ export async function bootEditor(root) {
           h('button.btn', { onclick: duplicate }, icon('duplicate', 14, 2.2), t('Duplicate'))),
         h('p.note', stairs ? t('Stairs climb in the direction of the arrow and reach the floor above; the floor above shows them faintly, to line its landing up.')
           : t('The short line on the plan marks the front. Rotation 0° faces south (towards the bottom of the plan).'))));
+    } else if (kind === 'cover') {
+      head(item.name || item.id, t('id: {id}', { id: item.id }));
+      nodes.push(section(t('Curtain'),
+        bind(t('Name'), text(), prop(item, 'name', '')),
+        row(bind(t('Room'), choice(doc.rooms.map((r) => [r.id, r.name || r.id])), { ...prop(item, 'room'), event: 'change' }),
+          bind(t('Fabric colour'), text(), { ...prop(item, 'color', '#cdc2b2'), parse: (v) => (/^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : undefined) })),
+        row(bind(t('From X'), number(), { ...at(item, 'from', 0), parse: parseNum }), bind(t('From Z'), number(), { ...at(item, 'from', 1), parse: parseNum })),
+        row(bind(t('To X'), number(), { ...at(item, 'to', 0), parse: parseNum }), bind(t('To Z'), number(), { ...at(item, 'to', 1), parse: parseNum })),
+        row(bind(t('Sill, m'), number(), { ...prop(item, 'sill', 0.1), parse: parseNum }),
+          bind(t('Top, m (auto if empty)'), number(), { ...optional(item, 'top'), parse: optNum })),
+        h('p.note', t('Drag it along a wall; drag the dots at its ends to make it wider.'))),
+      links.deviceSection(item, 'cover', linkHooks));
     } else if (kind === 'opening') {
       head(label(OPENING_LABEL, item.type || 'door'), t('A gap or a window in a wall'));
       nodes.push(section(t('Opening'),

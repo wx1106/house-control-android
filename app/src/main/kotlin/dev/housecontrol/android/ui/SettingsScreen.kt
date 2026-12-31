@@ -88,6 +88,8 @@ private fun HomeSection(model: AppModel, open: (Route) -> Unit) {
                     R.drawable.lucide_house, Palette.warm)
                 RowDivider()
             }
+            PlanRow(model, "myhome", "示例户型", "中文示例 · 8 个房间，含窗帘", R.drawable.lucide_house, Palette.accent)
+            RowDivider()
             PlanRow(model, "home", "Apartment", "Demo · 5 rooms, simulated devices", R.drawable.lucide_building_2, Palette.accent)
             RowDivider()
             PlanRow(model, "studio", "Studio", "Demo · 3 rooms, simulated devices", R.drawable.lucide_layout_grid, Palette.accent)
