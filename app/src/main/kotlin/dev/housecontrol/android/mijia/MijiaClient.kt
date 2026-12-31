@@ -65,7 +65,7 @@ class MijiaClient(private val dataDir: File) {
     }
 
     private fun loadDeviceId(): String {
-        val raw = deviceFile.readText().trim()
+        val raw = runCatching { deviceFile.readText().trim() }.getOrDefault("")
         if (Regex("^[A-Za-z0-9]{6,32}$").matches(raw)) return raw
         val id = newDeviceId()
         saveDeviceId(id)
