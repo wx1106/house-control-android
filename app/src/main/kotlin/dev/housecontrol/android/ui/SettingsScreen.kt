@@ -2,6 +2,7 @@ package dev.housecontrol.android.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,9 +42,9 @@ object About {
 
 /** Which home is shown, and the platform connections right on this screen. */
 @Composable
-fun SettingsScreen(model: AppModel, open: (Route) -> Unit, close: () -> Unit) {
+fun SettingsScreen(model: AppModel, open: (Route) -> Unit, close: () -> Unit, scrollState: ScrollState? = null) {
     var confirm by remember { mutableStateOf<Confirmation?>(null) }
-    Screen("设置", onClose = close) {
+    Screen("设置", onClose = close, scrollState = scrollState) {
         HomeSection(model, open)
         EarlierSection(model) { confirm = it }
         ShortcutsSection(model, open)

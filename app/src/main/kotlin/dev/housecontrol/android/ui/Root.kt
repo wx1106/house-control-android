@@ -16,6 +16,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -140,6 +141,8 @@ private fun Overlay(visible: Boolean, content: @Composable () -> Unit) {
 @Composable
 private fun SettingsFlow(model: AppModel) {
     val stack = model.settingsStack
+    // Kept above AnimatedContent so going into a sub-screen and back restores the scroll position.
+    val settingsScroll = rememberScrollState()
     val back = { if (stack.isEmpty()) model.showSettings = false else model.settingsStack = stack.dropLast(1) }
     BackHandler(onBack = back)
     AnimatedContent(
@@ -152,7 +155,7 @@ private fun SettingsFlow(model: AppModel) {
     ) { screens ->
         val open: (Route) -> Unit = { model.settingsStack = screens + it }
         when (val route = screens.lastOrNull()) {
-            null -> SettingsScreen(model, open) { model.showSettings = false }
+            null -> SettingsScreen(model, open, { model.showSettings = false }, settingsScroll)
             else -> RouteScreen(model, route, insideEditor = false, open = open, back = back, done = { model.showSettings = false })
         }
     }

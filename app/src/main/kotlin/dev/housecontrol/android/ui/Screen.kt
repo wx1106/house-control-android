@@ -1,6 +1,7 @@
 package dev.housecontrol.android.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,8 +53,10 @@ fun Screen(
     onClose: (() -> Unit)? = null,
     closeLabel: String = "完成",
     trailing: @Composable () -> Unit = {},
+    scrollState: ScrollState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val ownScroll = rememberScrollState()
     Column(Modifier.fillMaxSize().background(Palette.background).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding()) {
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp)) {
             if (onBack != null) {
@@ -82,7 +85,7 @@ fun Screen(
             }
         }
         // On a tablet, or a phone on its side, the content keeps a readable width in the middle.
-        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Box(Modifier.fillMaxSize().verticalScroll(scrollState ?: ownScroll),
             contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(ScreenPadding),
